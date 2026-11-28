@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A booking's history, oldest first: each change, who made it and how (staff)
+         * @description reconstructed = true: from the booking's own dates, for one made before history was kept.
+         */
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -946,6 +966,25 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        BookingHistoryEntry: {
+            /** @enum {string} */
+            type?: "BOOKED" | "BOOKED_ONLINE" | "ESTIMATE_STARTED" | "SCHEDULED" | "CONFIRMED" | "RESCHEDULED" | "RESCHEDULED_BY_LINK" | "ARRIVED" | "CHECKED_IN" | "JOB_CARD_OPENED" | "NO_SHOW" | "CANCELLED" | "CANCELLED_BY_LINK" | "CLAIMED";
+            /** @enum {string} */
+            actorKind?: "STAFF" | "CUSTOMER" | "LINK" | "SYSTEM";
+            actor?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            /** Format: int32 */
+            minutes?: number;
+            /** Format: int32 */
+            mileage?: number;
+            note?: string;
+            reconstructed?: boolean;
         };
     };
     responses: never;
@@ -1847,6 +1886,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AppointmentResponse"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingHistoryEntry"][];
                 };
             };
         };
