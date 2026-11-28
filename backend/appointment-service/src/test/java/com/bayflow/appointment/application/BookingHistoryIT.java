@@ -106,9 +106,13 @@ class BookingHistoryIT extends IntegrationTestBase {
         // The services' own database login may add history, never change or remove it.
         JdbcTemplate app = new JdbcTemplate(dataSource);
         assertThatThrownBy(() -> app.update("update bayflow.apt_appointment_events set note = 'changed'"))
-                .isInstanceOf(DataAccessException.class).hasMessageContaining("permission denied");
+                .isInstanceOf(DataAccessException.class)
+                // PostgreSQL's own message (Spring's wrapper only names the statement).
+                .rootCause().hasMessageContaining("permission denied");
         assertThatThrownBy(() -> app.update("delete from bayflow.apt_appointment_events"))
-                .isInstanceOf(DataAccessException.class).hasMessageContaining("permission denied");
+                .isInstanceOf(DataAccessException.class)
+                // PostgreSQL's own message (Spring's wrapper only names the statement).
+                .rootCause().hasMessageContaining("permission denied");
     }
 
     @Test
