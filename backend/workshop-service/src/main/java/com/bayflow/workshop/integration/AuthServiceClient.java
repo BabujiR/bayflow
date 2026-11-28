@@ -3,6 +3,7 @@ package com.bayflow.workshop.integration;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -69,6 +70,11 @@ public class AuthServiceClient {
         }
     }
 
+    /** A mechanic who works at a location. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Mechanic(UUID id, String username) {
+    }
+
     /** A finished e-mail. */
     public record Mail(String to, String senderName, String replyTo, String subject, String text, String html) {
     }
@@ -119,6 +125,16 @@ public class AuthServiceClient {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .retrieve()
                 .body(LocationProfile.class)));
+    }
+
+    /** The enabled mechanics at the location now (not kept: assigning must see today's staff). */
+    public List<Mechanic> mechanics(UUID tenantId, UUID locationId) {
+        Mechanic[] found = withToken(token -> auth.get()
+                .uri("/api/v1/auth/internal/tenants/{tenant}/locations/{location}/mechanics", tenantId, locationId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .retrieve()
+                .body(Mechanic[].class));
+        return found == null ? List.of() : List.of(found);
     }
 
     /** Forgets every kept answer (tests, or after a change is known). */

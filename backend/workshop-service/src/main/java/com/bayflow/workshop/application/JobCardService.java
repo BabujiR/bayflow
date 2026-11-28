@@ -3,14 +3,19 @@ package com.bayflow.workshop.application;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.persistence.criteria.Predicate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +30,8 @@ import com.bayflow.workshop.domain.JobCard;
 import com.bayflow.workshop.domain.JobCardStatus;
 import com.bayflow.workshop.domain.Severity;
 import com.bayflow.workshop.infrastructure.JobCardRepository;
+import com.bayflow.workshop.integration.AuthServiceClient;
+import com.bayflow.workshop.integration.AuthServiceClient.Mechanic;
 import com.bayflow.workshop.integration.WorkshopSettingsClient;
 import com.bayflow.workshop.integration.WorkshopSettingsClient.WorkshopSettings;
 
@@ -63,11 +70,13 @@ public class JobCardService {
     private final OutboxService outbox;
     private final CannedJobService cannedJobs;
     private final ServiceDueService serviceDue;
+    private final AuthServiceClient auth;
     private final Clock clock;
 
     public JobCardService(JobCardRepository jobCards, ServiceHistoryService history,
             WorkshopSettingsClient settings, OutboxService outbox, CannedJobService cannedJobs,
-            ServiceDueService serviceDue, Clock clock) {
+            ServiceDueService serviceDue, AuthServiceClient auth, Clock clock) {
+        this.auth = auth;
         this.cannedJobs = cannedJobs;
         this.serviceDue = serviceDue;
         this.jobCards = jobCards;
@@ -146,20 +155,41 @@ public class JobCardService {
      */
     @Transactional(readOnly = true)
     public Page<JobCard> list(CurrentUser user, JobCardStatus status, Boolean estimates, int page, int size) {
+        return list(user, status, estimates, null, page, size);
+    }
+
+    /**
+     * {@code assigned}: "me" (the caller's jobs), "none" (unassigned) or a mechanic's id; null =
+     * any. Mechanics never see quick estimates before the visit.
+     */
+    @Transactional(readOnly = true)
+    public Page<JobCard> list(CurrentUser user, JobCardStatus status, Boolean estimates, String assigned, int page,
+            int size) {
         PageRequest pageable = PageRequest.of(page, size,
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
         if (seesAll(user)) {
             boolean desk = user.isServiceAdvisor() || user.isAdmin() || user.isSystem();
             Boolean only = desk ? estimates : Boolean.FALSE;
-            if (Boolean.TRUE.equals(only)) {
-                return status == null ? jobCards.findByArrivedAtIsNull(pageable)
-                        : jobCards.findByStatusAndArrivedAtIsNull(status, pageable);
-            }
-            if (Boolean.FALSE.equals(only)) {
-                return status == null ? jobCards.findByArrivedAtIsNotNull(pageable)
-                        : jobCards.findByStatusAndArrivedAtIsNotNull(status, pageable);
-            }
-            return status == null ? jobCards.findAll(pageable) : jobCards.findByStatus(status, pageable);
+            UUID assignee = assignee(user, assigned);
+            boolean unassigned = "none".equalsIgnoreCase(assigned);
+            Specification<JobCard> spec = (root, _, cb) -> {
+                List<Predicate> where = new ArrayList<>();
+                if (status != null) {
+                    where.add(cb.equal(root.get("status"), status));
+                }
+                if (Boolean.TRUE.equals(only)) {
+                    where.add(cb.isNull(root.get("arrivedAt")));
+                } else if (Boolean.FALSE.equals(only)) {
+                    where.add(cb.isNotNull(root.get("arrivedAt")));
+                }
+                if (unassigned) {
+                    where.add(cb.isNull(root.get("assignedTo")));
+                } else if (assignee != null) {
+                    where.add(cb.equal(root.get("assignedTo"), assignee));
+                }
+                return cb.and(where.toArray(Predicate[]::new));
+            };
+            return jobCards.findAll(spec, pageable);
         }
         UUID userId = userId(user);
         return status == null
@@ -175,6 +205,7 @@ public class JobCardService {
     @Transactional
     public JobCard addFinding(CurrentUser user, UUID id, String description, Severity severity) {
         JobCard card = find(id);
+        requireTheirJob(user, card);
         card.addFinding(description, severity, user.username(), clock.instant());
         return loaded(card);
     }
@@ -212,6 +243,7 @@ public class JobCardService {
             throw ApiException.badRequest("nothing-to-add", "Choose at least one part or the labour.");
         }
         JobCard card = find(id);
+        requireTheirJob(user, card);
         java.time.Instant now = clock.instant();
         for (WorkPart part : parts) {
             card.addPart(recommendationId, part.partNumber(), part.name(), part.quantity(), part.unitPrice(),
@@ -287,8 +319,9 @@ public class JobCardService {
     // ---- work and completion ---------------------------------------------------------
 
     @Transactional
-    public JobCard start(UUID id) {
+    public JobCard start(CurrentUser user, UUID id) {
         JobCard card = find(id);
+        requireTheirJob(user, card);
         card.start(clock.instant());
         return loaded(card);
     }
@@ -296,6 +329,7 @@ public class JobCardService {
     @Transactional
     public JobCard logWork(CurrentUser user, UUID id, UUID recommendationId, String description) {
         JobCard card = find(id);
+        requireTheirJob(user, card);
         card.logWork(recommendationId, user.username(), description, clock.instant());
         return loaded(card);
     }
@@ -304,6 +338,7 @@ public class JobCardService {
     public JobCard addPart(CurrentUser user, UUID id, UUID recommendationId, String partNumber, String name,
             int quantity, BigDecimal unitPrice) {
         JobCard card = find(id);
+        requireTheirJob(user, card);
         card.addPart(recommendationId, partNumber, name, quantity, unitPrice, user.username(), clock.instant());
         return loaded(card);
     }
@@ -313,6 +348,7 @@ public class JobCardService {
     public JobCard addLabour(CurrentUser user, UUID id, UUID recommendationId, BigDecimal hours,
             BigDecimal hourlyRate) {
         JobCard card = find(id);
+        requireTheirJob(user, card);
         BigDecimal rate = hourlyRate != null ? hourlyRate : card.getLabourRate();
         card.addLabour(recommendationId, user.username(), hours, rate, clock.instant());
         return loaded(card);
@@ -320,13 +356,115 @@ public class JobCardService {
 
     /** Completes the card and writes its service-history entry in the same transaction. */
     @Transactional
-    public JobCard complete(UUID id) {
+    public JobCard complete(CurrentUser user, UUID id) {
         JobCard card = find(id);
+        requireTheirJob(user, card);
         card.complete(clock.instant());
         history.record(card);
         serviceDue.recordCompleted(card);
         outbox.enqueue(card, OutboxService.WORK_COMPLETED);
         return loaded(card);
+    }
+
+    // ---- assignment --------------------------------------------------------------------
+
+    /**
+     * The desk gives the job to a mechanic who works at the card's location (asked of
+     * auth-service); they are told in the app. Reassigning replaces the previous mechanic.
+     */
+    @Transactional
+    public JobCard assign(CurrentUser user, UUID id, UUID mechanicId) {
+        JobCard card = find(id);
+        Mechanic mechanic = mechanicsAt(card.getLocationId()).stream()
+                .filter(m -> m.id().equals(mechanicId)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("not-a-mechanic-here",
+                        "Choose a mechanic who works at this location."));
+        if (mechanic.id().equals(card.getAssignedTo())) {
+            return loaded(card);
+        }
+        card.assign(mechanic.id(), mechanic.username(), user.username(), clock.instant());
+        outbox.enqueueJobAssigned(card);
+        return loaded(card);
+    }
+
+    /** Back to unassigned: by the desk, or by the assigned mechanic ("give back"). */
+    @Transactional
+    public JobCard unassign(CurrentUser user, UUID id) {
+        JobCard card = find(id);
+        if (!desk(user) && card.isAssignedToSomeoneElse(userId(user))) {
+            throw notYours(card);
+        }
+        if (card.getAssignedTo() != null) {
+            card.unassign(clock.instant());
+        }
+        return loaded(card);
+    }
+
+    /** A mechanic takes an unassigned job; if someone took it first, 409 (who has it). */
+    @Transactional
+    public JobCard take(CurrentUser user, UUID id) {
+        JobCard card = find(id);
+        UUID me = userId(user);
+        if (me.equals(card.getAssignedTo())) {
+            return loaded(card);
+        }
+        if (card.getAssignedTo() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "already-assigned", "Conflict",
+                    card.getAssignedName() + " already has this job.");
+        }
+        if (card.getStatus() == JobCardStatus.COMPLETED || card.isEstimateBeforeVisit()) {
+            throw ApiException.conflict("not-takeable", "This job can't be taken: it isn't waiting for work.");
+        }
+        if (jobCards.take(id, me, user.username(), clock.instant()) == 0) {
+            JobCard now = find(id);
+            throw new ApiException(HttpStatus.CONFLICT, "already-assigned", "Conflict",
+                    (now.getAssignedName() == null ? "Someone" : now.getAssignedName()) + " just took this job.");
+        }
+        return loaded(find(id));
+    }
+
+    private List<Mechanic> mechanicsAt(UUID locationId) {
+        try {
+            return auth.mechanics(TenantContext.require(), locationId);
+        } catch (RuntimeException e) {
+            log.warn("Could not read the mechanics of location {}: {}", locationId, e.toString());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "staff-unavailable", "Service Unavailable",
+                    "The list of mechanics could not be read. Try again in a moment.");
+        }
+    }
+
+    /**
+     * Only the assigned mechanic works on an assigned job; the desk (advisors, managers, admins)
+     * always may, and anyone may work on an unassigned one.
+     */
+    private static void requireTheirJob(CurrentUser user, JobCard card) {
+        if (!desk(user) && user.isMechanic() && card.isAssignedToSomeoneElse(userId(user))) {
+            throw notYours(card);
+        }
+    }
+
+    private static ApiException notYours(JobCard card) {
+        return new ApiException(HttpStatus.FORBIDDEN, "assigned-to-someone-else", "Forbidden",
+                "This job is assigned to " + card.getAssignedName() + ". Ask the desk to reassign it.");
+    }
+
+    private static boolean desk(CurrentUser user) {
+        return user.isServiceAdvisor() || user.isAdmin();
+    }
+
+    /** "me" = the caller; a mechanic id; anything else (or "none") = no particular mechanic. */
+    private static UUID assignee(CurrentUser user, String assigned) {
+        if (assigned == null || assigned.isBlank() || "none".equalsIgnoreCase(assigned)) {
+            return null;
+        }
+        if ("me".equalsIgnoreCase(assigned)) {
+            return userId(user);
+        }
+        try {
+            return UUID.fromString(assigned);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("invalid-assigned", "assigned is me, none or a mechanic's id.");
+        }
     }
 
     /**

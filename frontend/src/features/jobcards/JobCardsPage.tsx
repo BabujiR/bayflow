@@ -16,8 +16,10 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { estimateAge } from '@/features/estimates/EstimateVisitCard';
-import { useLocationLookup } from '@/features/locations/use-locations';
+import { useLocationLookup, usePreferredLocation } from '@/features/locations/use-locations';
 import { formatDateTime, formatMileage, JOB_CARD_STATUS_LABELS } from '@/lib/format';
+
+import { useMechanics } from './Assignment';
 
 const STATUSES = Object.keys(JOB_CARD_STATUS_LABELS) as JobCardStatus[];
 
@@ -32,9 +34,12 @@ export function JobCardsPage() {
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<JobCardStatus | ''>('');
   const [show, setShow] = useState<Show>(desk && searchParams.get('estimates') ? 'estimates' : 'all');
+  // '' = anyone; 'none' = unassigned; else a mechanic's id (the mechanics of the current location).
+  const [assigned, setAssigned] = useState('');
+  const mechanics = useMechanics(usePreferredLocation()?.id, desk);
   const [page, setPage] = useState(0);
   const estimates = !desk || show === 'all' ? undefined : show === 'estimates';
-  const params = { status: status || undefined, estimates, page, size: 20 };
+  const params = { status: status || undefined, estimates, assigned: assigned || undefined, page, size: 20 };
   const jobCards = useQuery({ queryKey: ['job-cards', params], queryFn: () => jobCardsApi.list(params) });
 
   return (
@@ -67,6 +72,27 @@ export function JobCardsPage() {
               <option value="all">All job cards</option>
               <option value="shop">Cars at the shop</option>
               <option value="estimates">Estimates (not visited yet)</option>
+            </Select>
+          </div>
+        )}
+        {desk && (
+          <div className="grid w-56 gap-1.5">
+            <Label htmlFor="job-card-mechanic">Mechanic</Label>
+            <Select
+              id="job-card-mechanic"
+              value={assigned}
+              onChange={(e) => {
+                setAssigned(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">Anyone</option>
+              <option value="none">Unassigned</option>
+              {(mechanics.data ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.username}
+                </option>
+              ))}
             </Select>
           </div>
         )}
@@ -108,6 +134,7 @@ export function JobCardsPage() {
                     <TableHead>Vehicle</TableHead>
                     {locations.hasSeveral && <TableHead>Location</TableHead>}
                     {!customer && <TableHead>Customer</TableHead>}
+                    {!customer && <TableHead>Mechanic</TableHead>}
                     <TableHead>Mileage</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Updated</TableHead>
@@ -127,6 +154,11 @@ export function JobCardsPage() {
                       </TableCell>
                       {locations.hasSeveral && <TableCell>{locations.nameOf(card.locationId)}</TableCell>}
                       {!customer && <TableCell>{card.customerName}</TableCell>}
+                      {!customer && (
+                        <TableCell className={card.assignedName ? undefined : 'text-muted-foreground'}>
+                          {card.assignedName ?? 'Unassigned'}
+                        </TableCell>
+                      )}
                       <TableCell>{formatMileage(card.mileage)}</TableCell>
                       <TableCell>
                         <span className="flex flex-wrap items-center gap-1.5">

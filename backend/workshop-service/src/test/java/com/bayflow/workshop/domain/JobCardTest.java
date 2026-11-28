@@ -298,6 +298,29 @@ class JobCardTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void assigningRecordsWhoAndWhenAndACompletedJobStaysAsItIs() {
+        UUID mechanic = UUID.randomUUID();
+        JobCard card = open();
+        card.assign(mechanic, "mechanic1", "advisor1", NOW);
+        assertThat(card.getAssignedTo()).isEqualTo(mechanic);
+        assertThat(card.getAssignedName()).isEqualTo("mechanic1");
+        assertThat(card.getAssignedBy()).isEqualTo("advisor1");
+        assertThat(card.getAssignedAt()).isEqualTo(NOW);
+        assertThat(card.isAssignedToSomeoneElse(mechanic)).isFalse();
+        assertThat(card.isAssignedToSomeoneElse(UUID.randomUUID())).isTrue();
+
+        card.unassign(NOW);
+        assertThat(card.getAssignedTo()).isNull();
+        assertThat(card.getAssignedAt()).isNull();
+        assertThat(card.isAssignedToSomeoneElse(UUID.randomUUID())).isFalse();
+
+        JobCard done = inStatus(JobCardStatus.COMPLETED);
+        assertThatThrownBy(() -> done.assign(mechanic, "mechanic1", "advisor1", NOW))
+                .isInstanceOfSatisfying(BusinessRuleException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("job-completed"));
+    }
+
     // ---- helpers -----------------------------------------------------------------
 
     private static JobCard open() {

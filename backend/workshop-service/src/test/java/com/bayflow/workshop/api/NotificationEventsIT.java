@@ -14,6 +14,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -26,6 +28,7 @@ import com.bayflow.security.Tenants;
 import com.bayflow.workshop.IntegrationTestBase;
 import com.bayflow.workshop.domain.OutboxMessage;
 import com.bayflow.workshop.infrastructure.OutboxRepository;
+import com.bayflow.workshop.integration.AuthServiceClient.Mechanic;
 import com.bayflow.workshop.integration.NotificationDispatcher;
 import com.bayflow.workshop.integration.SystemTokenProvider;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -128,6 +131,26 @@ class NotificationEventsIT extends IntegrationTestBase {
         // Events never carry prices.
         WIREMOCK.findAll(postRequestedFor(urlEqualTo(EVENTS))).forEach(request ->
                 assertThat(request.getBodyAsString()).doesNotContain("90.5", "Cost", "Total"));
+    }
+
+    @Test
+    void theAssignedMechanicIsToldAndOnlyThem() throws Exception {
+        UUID mechanicId = UUID.randomUUID();
+        Mockito.doReturn(List.of(new Mechanic(mechanicId, "mechanic7")))
+                .when(authService).mechanics(ArgumentMatchers.any(), ArgumentMatchers.any());
+        String card = opened();
+
+        act(advisor, card, "assign", "{\"mechanicId\":\"" + mechanicId + "\"}").andExpect(status().isOk());
+        // Assigning the same mechanic again tells nobody twice.
+        act(advisor, card, "assign", "{\"mechanicId\":\"" + mechanicId + "\"}").andExpect(status().isOk());
+        assertThat(types(card)).containsExactly("JOB_ASSIGNED");
+
+        dispatch(card);
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo(EVENTS))
+                .withRequestBody(matchingJsonPath("$.type", equalTo("JOB_ASSIGNED")))
+                .withRequestBody(matchingJsonPath("$.recipientUserId", equalTo(mechanicId.toString())))
+                .withRequestBody(matchingJsonPath("$.actorUserId", equalTo(advisorId.toString())))
+                .withRequestBody(matchingJsonPath("$.registration", equalTo("NTF 42"))));
     }
 
     @Test

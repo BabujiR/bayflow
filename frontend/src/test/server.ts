@@ -53,6 +53,10 @@ const defaults = [
   http.get('*/api/v1/booking/vin', () => problem(404, 'vin-not-decoded', "This VIN couldn't be decoded.")),
   http.get('*/api/v1/appointments', () => HttpResponse.json(pageOf([]))),
   http.get('*/api/v1/job-cards', () => HttpResponse.json(pageOf([]))),
+  // Mechanics at a location (the assign pickers): one.
+  http.get('*/api/v1/auth/locations/:id/mechanics', () =>
+    HttpResponse.json([{ id: 'u0000000-0000-0000-0000-00000000000m', username: 'mechanic1' }]),
+  ),
   // No approval link sent yet (204).
   http.get('*/api/v1/job-cards/:id/estimate-link', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/v1/invoices/:id/review-request', () =>

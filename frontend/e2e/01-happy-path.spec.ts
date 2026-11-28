@@ -120,10 +120,17 @@ test('a car goes from online booking to service history', async ({ cast }) => {
   // ---- Mechanic does the work ----------------------------------------------------------------------
   const mechanic = await cast.actor('Mechanic · mechanic1');
   await mechanic.signIn('mechanic1');
-  await mechanic.say('Finds the car under "Ready to start"');
+  await mechanic.say('Finds the car under Unassigned → "Ready to start" and takes it');
   await mechanic.page.goto('/my-jobs');
-  const ready = mechanic.page.getByRole('region', { name: /Ready to start/ });
-  await ready.getByRole('link', { name: new RegExp(registration) }).click();
+  const unassigned = mechanic.page.getByRole('region', { name: 'Unassigned', exact: true });
+  const ready = unassigned.getByRole('region', { name: /Ready to start/ });
+  await ready.getByRole('button', { name: `Take ${registration}` }).click();
+  await mechanic.expectToast(`${registration} is yours`);
+  const mine = mechanic.page.getByRole('region', { name: 'Assigned to me', exact: true });
+  await mine
+    .getByRole('region', { name: /Ready to start/ })
+    .getByRole('link', { name: new RegExp(registration) })
+    .click();
   await mechanic.page.getByRole('button', { name: 'Start work' }).click();
   await expect(jobCardHeading(mechanic)).toContainText('In progress');
 

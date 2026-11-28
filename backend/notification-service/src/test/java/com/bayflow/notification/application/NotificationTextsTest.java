@@ -48,11 +48,14 @@ class NotificationTextsTest {
                 .isEqualTo(new Text("Service due: AB12 CDE",
                         "AB12 CDE is due for Oil change, Tire rotation. Book a visit when it suits you.",
                         "/appointments/new"));
+        assertThat(NotificationTexts.of(event(EventType.JOB_ASSIGNED, "AB12 CDE"), Audience.MECHANIC, NEW_YORK))
+                .isEqualTo(new Text("New job: AB12 CDE",
+                        "A job card was assigned to you. It's at the top of My jobs.", "/job-cards/" + CARD));
     }
 
     private static NotificationEvent event(EventType type, String registration) {
         return new NotificationEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), type, null, false,
                 UUID.randomUUID(), CARD, registration, Instant.parse("2026-11-24T15:00:00Z"), null, 1, 0,
-                type == EventType.SERVICE_DUE ? "Oil change, Tire rotation" : null);
+                type == EventType.SERVICE_DUE ? "Oil change, Tire rotation" : null, null);
     }
 }

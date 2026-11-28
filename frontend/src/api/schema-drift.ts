@@ -73,4 +73,5 @@ export type DriftGuard = [
   None<Extra<T.ReviewRequestStatus, W['ReviewRequestStatus']>>,
   None<Extra<T.LocationReviews, A['ReviewSettings']>>,
   None<Extra<T.BookingHistoryEntry, P['BookingHistoryEntry']>>,
+  None<Extra<T.Mechanic, A['Mechanic']>>,
 ];

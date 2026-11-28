@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bayflow.security.CurrentUser;
+import com.bayflow.security.TenantContext;
+import com.bayflow.workshop.api.WorkshopDtos.AssignRequest;
 import com.bayflow.workshop.api.WorkshopDtos.FindingRequest;
 import com.bayflow.workshop.api.WorkshopDtos.JobCardResponse;
 import com.bayflow.workshop.api.WorkshopDtos.JobCardSummary;
@@ -28,13 +30,12 @@ import com.bayflow.workshop.api.WorkshopDtos.PartRequest;
 import com.bayflow.workshop.api.WorkshopDtos.RecommendationRequest;
 import com.bayflow.workshop.api.WorkshopDtos.WorkLogRequest;
 import com.bayflow.workshop.api.WorkshopDtos.WorkRequest;
-import com.bayflow.workshop.application.JobCardService;
+import com.bayflow.workshop.application.ApiException;
 import com.bayflow.workshop.application.JobCardService.OpenResult;
+import com.bayflow.workshop.application.JobCardService;
 import com.bayflow.workshop.domain.JobCard;
 import com.bayflow.workshop.domain.JobCardStatus;
 import com.bayflow.workshop.estimates.EstimateLinks;
-import com.bayflow.workshop.application.ApiException;
-import com.bayflow.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -84,13 +85,37 @@ public class JobCardController {
     @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE_ADVISOR', 'MECHANIC', 'ADMIN')")
     @Operation(summary = "List job cards, newest first (customers see their own)",
             description = "estimates=true: only quick estimates whose car hasn't come in; false: only cars at "
-                    + "the shop. Mechanics only ever see cars at the shop.")
+                    + "the shop. Mechanics only ever see cars at the shop. assigned: me, none (unassigned) or "
+                    + "a mechanic's id.")
     public PageResponse<JobCardSummary> list(@RequestParam(required = false) JobCardStatus status,
-            @RequestParam(required = false) Boolean estimates,
+            @RequestParam(required = false) Boolean estimates, @RequestParam(required = false) String assigned,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
             Authentication auth) {
-        return PageResponse.from(jobCards.list(CurrentUser.from(auth), status, estimates, Paging.page(page),
+        return PageResponse.from(jobCards.list(CurrentUser.from(auth), status, estimates, assigned, Paging.page(page),
                 Paging.size(size)), JobCardSummary::from);
+    }
+
+    @PostMapping("/{id}/assign")
+    @PreAuthorize("hasAnyRole('SERVICE_ADVISOR', 'ADMIN')")
+    @Operation(summary = "Give the job to a mechanic at the card's location (they are told in the app)",
+            description = "400 not-a-mechanic-here; 409 job-completed.")
+    public JobCardResponse assign(@PathVariable UUID id, @Valid @RequestBody AssignRequest request,
+            Authentication auth) {
+        return response(jobCards.assign(CurrentUser.from(auth), id, request.mechanicId()));
+    }
+
+    @PostMapping("/{id}/unassign")
+    @PreAuthorize("hasAnyRole('SERVICE_ADVISOR', 'MECHANIC', 'ADMIN')")
+    @Operation(summary = "Back to unassigned: the desk, or the assigned mechanic giving it back")
+    public JobCardResponse unassign(@PathVariable UUID id, Authentication auth) {
+        return response(jobCards.unassign(CurrentUser.from(auth), id));
+    }
+
+    @PostMapping("/{id}/take")
+    @PreAuthorize("hasRole('MECHANIC')")
+    @Operation(summary = "A mechanic takes an unassigned job (409 already-assigned when someone has it)")
+    public JobCardResponse take(@PathVariable UUID id, Authentication auth) {
+        return response(jobCards.take(CurrentUser.from(auth), id));
     }
 
     @PostMapping("/{id}/close-estimate")
@@ -164,8 +189,8 @@ public class JobCardController {
     @PostMapping("/{id}/start")
     @PreAuthorize("hasRole('MECHANIC')")
     @Operation(summary = "APPROVED/PARTIALLY_APPROVED → IN_PROGRESS")
-    public JobCardResponse start(@PathVariable UUID id) {
-        return response(jobCards.start(id));
+    public JobCardResponse start(@PathVariable UUID id, Authentication auth) {
+        return response(jobCards.start(CurrentUser.from(auth), id));
     }
 
     @PostMapping("/{id}/work-logs")
@@ -211,8 +236,8 @@ public class JobCardController {
     @PostMapping("/{id}/complete")
     @PreAuthorize("hasAnyRole('SERVICE_ADVISOR', 'MECHANIC')")
     @Operation(summary = "IN_PROGRESS/DECLINED → COMPLETED; calculates totals and writes the service history")
-    public JobCardResponse complete(@PathVariable UUID id) {
-        return response(jobCards.complete(id));
+    public JobCardResponse complete(@PathVariable UUID id, Authentication auth) {
+        return response(jobCards.complete(CurrentUser.from(auth), id));
     }
 
     private JobCardResponse response(JobCard card) {

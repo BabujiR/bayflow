@@ -129,6 +129,20 @@ public class JobCard {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    /** The mechanic doing the job (null: anyone may take it), with their username at the time. */
+    @Column(name = "assigned_to")
+    private UUID assignedTo;
+
+    @Column(name = "assigned_name", length = 100)
+    private String assignedName;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
+
+    /** Who assigned it: a desk user's username, or the mechanic who took it. */
+    @Column(name = "assigned_by", length = 100)
+    private String assignedBy;
+
     /** Set on completion. */
     @Column(name = "parts_total", precision = 12, scale = 2)
     private BigDecimal partsTotal;
@@ -213,6 +227,32 @@ public class JobCard {
         arrivedAt = now;
         updatedAt = now;
         return true;
+    }
+
+    /** The job goes to {@code mechanicId} (assigned by the desk, or taken by the mechanic). */
+    public void assign(UUID mechanicId, String mechanicName, String by, Instant now) {
+        if (status == JobCardStatus.COMPLETED) {
+            throw new BusinessRuleException("job-completed", "This job is completed: there is nothing to assign.");
+        }
+        assignedTo = mechanicId;
+        assignedName = mechanicName;
+        assignedAt = now;
+        assignedBy = by;
+        updatedAt = now;
+    }
+
+    /** Back to "anyone may take it". */
+    public void unassign(Instant now) {
+        assignedTo = null;
+        assignedName = null;
+        assignedAt = null;
+        assignedBy = null;
+        updatedAt = now;
+    }
+
+    /** Assigned, and not to {@code userId}. */
+    public boolean isAssignedToSomeoneElse(UUID userId) {
+        return assignedTo != null && !assignedTo.equals(userId);
     }
 
     public boolean isEstimateBeforeVisit() {
@@ -466,6 +506,10 @@ public class JobCard {
     public Instant getStartedAt() { return startedAt; }
     public Instant getArrivedAt() { return arrivedAt; }
     public Instant getCompletedAt() { return completedAt; }
+    public UUID getAssignedTo() { return assignedTo; }
+    public String getAssignedName() { return assignedName; }
+    public Instant getAssignedAt() { return assignedAt; }
+    public String getAssignedBy() { return assignedBy; }
     public BigDecimal getPartsTotal() { return partsTotal; }
     public BigDecimal getLabourTotal() { return labourTotal; }
     public BigDecimal getGrandTotal() { return grandTotal; }

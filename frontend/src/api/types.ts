@@ -191,7 +191,18 @@ export type Labour = Present<
 >;
 
 export type JobCard = Present<
-  Omit<W['JobCardResponse'], 'findings' | 'recommendations' | 'workLogs' | 'parts' | 'labour' | 'arrivedAt'>,
+  Omit<
+    W['JobCardResponse'],
+    | 'findings'
+    | 'recommendations'
+    | 'workLogs'
+    | 'parts'
+    | 'labour'
+    | 'arrivedAt'
+    | 'assignedAt'
+    | 'assignedBy'
+    | keyof Assignment
+  >,
   | 'id'
   | 'appointmentId'
   | 'locationId'
@@ -215,10 +226,19 @@ export type JobCard = Present<
   labour: Labour[];
   /** When the car came in; empty for a quick estimate before its visit. */
   arrivedAt?: string | null;
-};
+  assignedAt?: string | null;
+  /** Who assigned it: a desk user, or the mechanic who took it. */
+  assignedBy?: string | null;
+} & Assignment;
+
+/** The mechanic doing the job (empty: anyone may take it), with their username. */
+export interface Assignment {
+  assignedTo?: string | null;
+  assignedName?: string | null;
+}
 
 export type JobCardSummary = Present<
-  Omit<W['JobCardSummary'], 'arrivedAt'>,
+  Omit<W['JobCardSummary'], 'arrivedAt' | keyof Assignment>,
   | 'id'
   | 'appointmentId'
   | 'vehicleId'
@@ -232,7 +252,7 @@ export type JobCardSummary = Present<
 > & {
   /** Empty for a quick estimate before its visit. */
   arrivedAt?: string | null;
-};
+} & Assignment;
 
 export type ServiceRecord = W['ServiceRecord'];
 
@@ -818,7 +838,8 @@ export type NotificationType =
   | 'ESTIMATE_DECIDED'
   | 'WORK_COMPLETED'
   | 'INVOICE_ISSUED'
-  | 'SERVICE_DUE';
+  | 'SERVICE_DUE'
+  | 'JOB_ASSIGNED';
 
 /** One unread message to the signed-in user (reading it deletes it). Title and body are plain text. */
 export interface AppNotification {
@@ -1406,4 +1427,10 @@ export interface BookingHistoryEntry {
   mileage: number | null;
   note: string | null;
   reconstructed: boolean;
+}
+
+/** A mechanic who works at a location (for assigning job cards). */
+export interface Mechanic {
+  id: string;
+  username: string;
 }
