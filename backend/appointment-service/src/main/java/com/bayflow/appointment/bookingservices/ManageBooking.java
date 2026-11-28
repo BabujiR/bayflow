@@ -10,10 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bayflow.appointment.application.ApiException;
+import com.bayflow.appointment.application.BookingHistory;
 import com.bayflow.appointment.application.Locations;
 import com.bayflow.appointment.application.OutboxService;
 import com.bayflow.appointment.bookingservices.BookingConfirmation.Kind;
 import com.bayflow.appointment.domain.Appointment;
+import com.bayflow.appointment.domain.AppointmentEvent.Change;
+import com.bayflow.appointment.domain.AppointmentEvent.Type;
 import com.bayflow.appointment.domain.AppointmentStatus;
 import com.bayflow.appointment.infrastructure.AppointmentRepository;
 import com.bayflow.appointment.integration.LocationsClient.LocationSettings;
@@ -47,10 +50,12 @@ public class ManageBooking {
     private final Locations locations;
     private final OutboxService outbox;
     private final BookingConfirmation mails;
+    private final BookingHistory history;
     private final Clock clock;
 
     public ManageBooking(AppointmentRepository appointments, BookingHours hours, Locations locations,
-            OutboxService outbox, BookingConfirmation mails, Clock clock) {
+            OutboxService outbox, BookingConfirmation mails, BookingHistory history, Clock clock) {
+        this.history = history;
         this.appointments = appointments;
         this.hours = hours;
         this.locations = locations;
@@ -87,6 +92,8 @@ public class ManageBooking {
         Instant previous = a.getScheduledAt();
         a.rescheduleByCustomer(startsAt, clock.instant());
         Appointment saved = appointments.saveAndFlush(a);
+        history.recordAs(saved, Type.RESCHEDULED_BY_LINK, BookingHistory.PRIVATE_LINK,
+                Change.moved(previous, startsAt, saved.getDurationMinutes()));
         outbox.enqueueNotification(saved, OnlineBooking.RESCHEDULED, previous, true);
         mails.send(shop, view.location(), view.manyLocations(), view.zone(), saved, Kind.MOVED_BY_YOU, token);
         return viewOf(saved);
@@ -99,6 +106,7 @@ public class ManageBooking {
         requireChangeable(view);
         a.cancelByCustomer(reason, clock.instant());
         Appointment saved = appointments.saveAndFlush(a);
+        history.recordAs(saved, Type.CANCELLED_BY_LINK, BookingHistory.PRIVATE_LINK, Change.note(reason));
         outbox.enqueueNotification(saved, OnlineBooking.CANCELLED, null, true);
         mails.send(shop, view.location(), view.manyLocations(), view.zone(), saved, Kind.CANCELLED_BY_YOU, null);
         return viewOf(saved);

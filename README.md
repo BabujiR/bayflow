@@ -349,6 +349,17 @@ the request (scheduled, sent, or not sent and why) with **Send now** / **Don't s
 `PUT /api/v1/auth/locations/{id}/reviews`, `GET|POST /api/v1/invoices/{id}/review-request[/send|/cancel]`
 and the public `POST /api/v1/review-requests/stop`; `bayflow.workshop.reviews.*`.
 
+### Booking history
+
+Every change to a booking is recorded as it happens, in the same transaction: booked (in the app or
+online), estimate started or scheduled, confirmed, moved (old and new time), arrived, checked in
+(odometer), job card opened, no-show, cancelled (with the reason), added to a customer's account.
+Each entry says who: the staff member, "Customer", "Customer (private link)" for changes from the
+e-mailed link, or "System". Advisors, managers and admins open **History** on a booking (list and
+board) or **Booking history** on its job card. The table is append-only: the services' database
+login may add and read entries, never change or delete them. Bookings from before this was added show
+the milestones their own dates give, without names. API: `GET /api/v1/appointments/{id}/history`.
+
 ### Quick estimates and VIN decode
 
 For a customer on the phone or at the desk, advisors, managers and admins click **New estimate** on *Job

@@ -111,6 +111,12 @@ class CheckInJobCardIT extends IntegrationTestBase {
         assertThat(messagesFor(id))
                 .singleElement()
                 .satisfies(m -> assertThat(m.isProcessed()).isTrue());
+        // The booking's history: checked in by the advisor, then the job card opened by the system.
+        mvc.perform(get("/api/v1/appointments/" + id + "/history").with(advisor))
+                .andExpect(jsonPath("$[-2].type").value("CHECKED_IN"))
+                .andExpect(jsonPath("$[-2].mileage").value(15000))
+                .andExpect(jsonPath("$[-1].type").value("JOB_CARD_OPENED"))
+                .andExpect(jsonPath("$[-1].actor").value("System"));
 
         // Retrying the check-in is rejected, and a dispatcher run sends nothing more.
         checkIn(id).andExpect(status().isConflict());
@@ -218,7 +224,7 @@ class CheckInJobCardIT extends IntegrationTestBase {
     private OutboxMessage single(String appointmentId) {
         List<OutboxMessage> messages = messagesFor(appointmentId);
         assertThat(messages).hasSize(1);
-        return messages.get(0);
+        return messages.getFirst();
     }
 
     /** A customer with a vehicle, booked, confirmed and arrived. */
@@ -238,7 +244,7 @@ class CheckInJobCardIT extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"vehicleId":"%s","scheduledAt":"%s","serviceType":"BRAKES"}
-                                """.formatted((String) JsonPath.read(vehicle, "$.id"), TOMORROW_10AM)))
+                                """.formatted(JsonPath.read(vehicle, "$.id"), TOMORROW_10AM)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(booking, "$.id");
         mvc.perform(post("/api/v1/appointments/" + id + "/confirm").with(advisor)).andExpect(status().isOk());

@@ -13,6 +13,7 @@ import type {
   BrandingImageKind,
   AppointmentStatus,
   BookAppointmentRequest,
+  BookingHistoryEntry,
   CreateCustomerRequest,
   CreateStaffRequest,
   CreateEstimateRequest,
@@ -158,6 +159,8 @@ export const appointmentsApi = {
   cancel: (id: string) => http.post<Appointment>(`/api/v1/appointments/${id}/cancel`),
   reschedule: (id: string, body: RescheduleRequest) =>
     http.patch<Appointment>(`/api/v1/appointments/${id}/reschedule`, body),
+  /** Staff: every change to the booking, who made it and how, oldest first. */
+  history: (id: string) => http.get<BookingHistoryEntry[]>(`/api/v1/appointments/${id}/history`),
   /** A quick estimate: a visit without a time, whose job card opens straight away (`jobCardId`). */
   createEstimate: (body: CreateEstimateRequest) =>
     http.post<Appointment>('/api/v1/appointments/estimates', body),
