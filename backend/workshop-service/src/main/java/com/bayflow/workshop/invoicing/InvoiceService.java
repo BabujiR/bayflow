@@ -117,7 +117,7 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public Page<Invoice> list(CurrentUser user, InvoiceFilter filter, int page, int size) {
-        Specification<Invoice> spec = (root, query, cb) -> {
+        Specification<Invoice> spec = (root, _, cb) -> {
             List<Predicate> where = new ArrayList<>();
             if (user.isCustomer()) {
                 where.add(cb.equal(root.get("customerUserId"), customerId(user)));
@@ -141,7 +141,9 @@ public class InvoiceService {
             if (filter.query() != null && !filter.query().isBlank()) {
                 String like = "%" + filter.query().strip().toLowerCase().replace("%", "\\%").replace("_", "\\_") + "%";
                 where.add(cb.or(
-                        cb.like(cb.lower(cb.coalesce(root.get("number"), "")), like),
+                        // Drafts have no number: lower(null) matches nothing, as before (and the
+                        // trigram index on lower(number) serves it, V21).
+                        cb.like(cb.lower(root.get("number")), like),
                         cb.like(cb.lower(root.get("customerName")), like),
                         cb.like(cb.lower(root.get("registration")), like)));
             }
