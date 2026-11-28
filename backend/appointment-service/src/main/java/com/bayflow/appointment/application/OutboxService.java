@@ -19,10 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bayflow.appointment.config.IntegrationProperties;
 import com.bayflow.appointment.domain.Appointment;
+import com.bayflow.appointment.domain.AppointmentEvent.Change;
+import com.bayflow.appointment.domain.AppointmentEvent.Type;
 import com.bayflow.appointment.domain.OutboxMessage;
 import com.bayflow.appointment.infrastructure.AppointmentRepository;
-import com.bayflow.appointment.infrastructure.OutboxRepository;
 import com.bayflow.appointment.infrastructure.OutboxRepository.DueMessage;
+import com.bayflow.appointment.infrastructure.OutboxRepository;
 import com.bayflow.appointment.integration.MailClient;
 import com.bayflow.appointment.integration.NotificationPayload;
 import com.bayflow.appointment.integration.OpenJobCardPayload;
@@ -45,10 +47,13 @@ public class OutboxService {
     private final IntegrationProperties properties;
     private final JsonMapper json;
     private final ApplicationEventPublisher events;
+    private final BookingHistory history;
     private final Clock clock;
 
     public OutboxService(OutboxRepository outbox, AppointmentRepository appointments,
-            IntegrationProperties properties, JsonMapper json, ApplicationEventPublisher events, Clock clock) {
+            IntegrationProperties properties, JsonMapper json, ApplicationEventPublisher events,
+            BookingHistory history, Clock clock) {
+        this.history = history;
         this.outbox = outbox;
         this.appointments = appointments;
         this.properties = properties;
@@ -228,6 +233,7 @@ public class OutboxService {
                     appointment.getStatus());
         } else if (appointment.getJobCardId() == null) {
             appointment.linkJobCard(jobCardId, now);
+            history.recordAs(appointment, Type.JOB_CARD_OPENED, BookingHistory.SYSTEM, Change.NONE);
         } else if (!appointment.getJobCardId().equals(jobCardId)) {
             log.warn("Appointment {} is linked to job card {} but workshop returned {}", appointment.getId(),
                     appointment.getJobCardId(), jobCardId);

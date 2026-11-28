@@ -4,9 +4,11 @@ import { appointmentsApi } from '@/api/endpoints';
 import type { Appointment } from '@/api/types';
 import { useAuth } from '@/auth/auth-context';
 import { Button } from '@/components/ui/button';
+import { useLocationLookup } from '@/features/locations/use-locations';
 import { useAction } from '@/lib/use-action';
 
 import { CancelDialog, CheckInDialog, RescheduleDialog } from './AppointmentDialogs';
+import { BookingHistoryDialog } from './BookingHistoryDialog';
 
 const KEYS = [['appointments'], ['appointment']];
 
@@ -15,6 +17,8 @@ export function AppointmentActions({ appointment }: { appointment: Appointment }
   const { hasRole } = useAuth();
   const advisor = hasRole('SERVICE_ADVISOR');
   const customer = hasRole('CUSTOMER');
+  const desk = hasRole('SERVICE_ADVISOR', 'ADMIN');
+  const zone = useLocationLookup().zoneOf(appointment.locationId);
   const { status } = appointment;
   const open = status === 'BOOKED' || status === 'CONFIRMED';
   const pastStart = new Date(appointment.scheduledAt).getTime() < Date.now();
@@ -65,6 +69,7 @@ export function AppointmentActions({ appointment }: { appointment: Appointment }
         ) : (
           <span className="text-xs text-muted-foreground">Job card opening…</span>
         ))}
+      {desk && <BookingHistoryDialog appointmentId={appointment.id} zone={zone} />}
     </div>
   );
 }

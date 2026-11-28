@@ -14,9 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bayflow.appointment.application.ApiException;
+import com.bayflow.appointment.application.BookingHistory;
 import com.bayflow.appointment.application.OutboxService;
 import com.bayflow.appointment.config.AppointmentProperties;
 import com.bayflow.appointment.domain.Appointment;
+import com.bayflow.appointment.domain.AppointmentEvent.Change;
+import com.bayflow.appointment.domain.AppointmentEvent.Type;
 import com.bayflow.appointment.domain.AppointmentStatus;
 import com.bayflow.appointment.domain.Customer;
 import com.bayflow.appointment.domain.ServiceType;
@@ -73,11 +76,13 @@ public class OnlineBooking {
     private final AppointmentRepository appointments;
     private final OutboxService outbox;
     private final AppointmentProperties properties;
+    private final BookingHistory history;
     private final Clock clock;
 
     public OnlineBooking(BookingCatalog catalog, BookingHours hours, CustomerRepository customers,
             VehicleRepository vehicles, AppointmentRepository appointments, OutboxService outbox,
-            AppointmentProperties properties, Clock clock) {
+            AppointmentProperties properties, BookingHistory history, Clock clock) {
+        this.history = history;
         this.catalog = catalog;
         this.hours = hours;
         this.customers = customers;
@@ -144,6 +149,8 @@ public class OnlineBooking {
         String token = ManageTokens.newToken();
         appointment.useManageToken(ManageTokens.hash(token));
         Appointment saved = appointments.saveAndFlush(appointment);
+        history.recordAs(saved, Type.BOOKED_ONLINE, BookingHistory.ONLINE_BOOKING,
+                new Change(null, r.startsAt(), minutes, null, saved.getServiceName()));
         // Booked by the customer: the shop's desk is told.
         outbox.enqueueNotification(saved, BOOKED, null, true);
         log.info("Online booking {} at location {}", saved.getId(), location.id());

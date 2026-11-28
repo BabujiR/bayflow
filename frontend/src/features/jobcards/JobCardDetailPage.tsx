@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCannedJobs } from '@/features/cannedjobs/canned-jobs';
 import { CannedWorkDialog } from '@/features/cannedjobs/CannedWorkDialog';
+import { BookingHistoryDialog } from '@/features/appointments/BookingHistoryDialog';
 import { EstimateLinkCard } from '@/features/estimates/EstimateLinkCard';
 import { EstimateVisitCard } from '@/features/estimates/EstimateVisitCard';
 import { JobCardInvoiceAction } from '@/features/invoices/JobCardInvoice';
@@ -141,6 +142,9 @@ function JobCardView({ card }: { card: JobCard }) {
               <Button asChild variant="outline">
                 <Link to={`/vehicles/${card.vehicleId}`}>Vehicle history</Link>
               </Button>
+            )}
+            {(advisor || admin) && (
+              <BookingHistoryDialog appointmentId={card.appointmentId} zone={zone} label="Booking history" />
             )}
             {status === 'COMPLETED' && !mechanic && <JobCardInvoiceAction jobCardId={card.id} />}
           </>

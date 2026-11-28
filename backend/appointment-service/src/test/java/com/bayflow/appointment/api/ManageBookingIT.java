@@ -1,6 +1,7 @@
 package com.bayflow.appointment.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -120,6 +121,21 @@ class ManageBookingIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.content[0].cancelledByCustomer").value(true))
                 .andExpect(jsonPath("$.content[0].cancelReason").value("Fixed it myself"))
                 .andExpect(jsonPath("$.content[0].customerReschedules").value(1));
+
+        // Its history: booked online, moved and cancelled by the customer's private link.
+        String id = jdbc.queryForObject("select id::text from bayflow.apt_appointments where tenant_id = ?",
+                String.class, tenant);
+        mvc.perform(get("/api/v1/appointments/" + id + "/history").with(advisorHere()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].type").value(contains("BOOKED_ONLINE", "RESCHEDULED_BY_LINK",
+                        "CANCELLED_BY_LINK")))
+                .andExpect(jsonPath("$[0].actor").value("Customer (online booking)"))
+                .andExpect(jsonPath("$[0].to").value(TUESDAY_10AM.toString()))
+                .andExpect(jsonPath("$[1].actorKind").value("LINK"))
+                .andExpect(jsonPath("$[1].from").value(TUESDAY_10AM.toString()))
+                .andExpect(jsonPath("$[1].to").value(wednesday.toString()))
+                .andExpect(jsonPath("$[2].note").value("Fixed it myself"))
+                .andExpect(jsonPath("$[2].reconstructed").value(false));
     }
 
     @Test

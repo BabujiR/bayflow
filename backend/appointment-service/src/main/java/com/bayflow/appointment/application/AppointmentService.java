@@ -20,6 +20,8 @@ import com.bayflow.appointment.bookingservices.ShopChangeMails;
 import com.bayflow.appointment.config.AppointmentProperties;
 import com.bayflow.appointment.domain.Appointment;
 import com.bayflow.appointment.domain.AppointmentAction;
+import com.bayflow.appointment.domain.AppointmentEvent.Change;
+import com.bayflow.appointment.domain.AppointmentEvent.Type;
 import com.bayflow.appointment.domain.AppointmentStatus;
 import com.bayflow.appointment.domain.Customer;
 import com.bayflow.appointment.domain.InvalidTransitionException;
@@ -61,11 +63,12 @@ public class AppointmentService {
     private final AppointmentProperties properties;
     private final Locations locations;
     private final ShopChangeMails shopChangeMails;
+    private final BookingHistory history;
     private final Clock clock;
 
     public AppointmentService(AppointmentRepository appointments, VehicleRepository vehicles, Callers callers,
             OutboxService outbox, AppointmentProperties properties, Locations locations,
-            ShopChangeMails shopChangeMails, Clock clock) {
+            ShopChangeMails shopChangeMails, BookingHistory history, Clock clock) {
         this.appointments = appointments;
         this.vehicles = vehicles;
         this.callers = callers;
@@ -73,6 +76,7 @@ public class AppointmentService {
         this.properties = properties;
         this.locations = locations;
         this.shopChangeMails = shopChangeMails;
+        this.history = history;
         this.clock = clock;
     }
 
@@ -109,6 +113,7 @@ public class AppointmentService {
         Appointment appointment = Appointment.book(customer, vehicle, location, scheduledAt, minutes, serviceType,
                 notes, now);
         Appointment saved = appointments.saveAndFlush(appointment);
+        history.record(saved, Type.BOOKED, Change.at(scheduledAt, minutes));
         outbox.enqueueNotification(saved, Events.BOOKED, null);
         return saved;
     }
@@ -128,6 +133,7 @@ public class AppointmentService {
         UUID location = locations.forBooking(locationId);
         Appointment estimate = appointments.saveAndFlush(Appointment.estimate(vehicle.getOwner(), vehicle, location,
                 properties.getDefaultDurationMinutes(), request, clock.instant()));
+        history.record(estimate, Type.ESTIMATE_STARTED, Change.note(request));
         outbox.enqueueEstimateJobCard(estimate, request, user.username());
         return estimate;
     }
@@ -148,6 +154,7 @@ public class AppointmentService {
         requireFuture(scheduledAt, now);
         requireFreeSlot(appointment.getVehicle().getId(), appointment.getId(), scheduledAt, minutes);
         appointment.schedule(scheduledAt, minutes, now);
+        history.record(appointment, Type.SCHEDULED, Change.at(scheduledAt, minutes));
         outbox.enqueueNotification(appointment, Events.BOOKED, null);
         return appointments.saveAndFlush(appointment);
     }
@@ -193,6 +200,7 @@ public class AppointmentService {
     public Appointment confirm(UUID id) {
         Appointment appointment = find(id);
         appointment.confirm(clock.instant());
+        history.record(appointment, Type.CONFIRMED, Change.NONE);
         outbox.enqueueNotification(appointment, Events.CONFIRMED, null);
         return appointment;
     }
@@ -201,6 +209,7 @@ public class AppointmentService {
     public Appointment arrive(UUID id) {
         Appointment appointment = find(id);
         appointment.arrive(clock.instant());
+        history.record(appointment, Type.ARRIVED, Change.NONE);
         return appointment;
     }
 
@@ -216,7 +225,8 @@ public class AppointmentService {
     @Transactional
     public Appointment checkIn(UUID id, int mileage, String vin, String registration) {
         Appointment appointment = find(id);
-        if (appointment.getVehicle().lacksVinOrPlate()) {
+        boolean completed = appointment.getVehicle().lacksVinOrPlate();
+        if (completed) {
             completeVehicle(appointment.getVehicle(), vin, registration);
         }
         int recorded = appointment.getVehicle().getMileage();
@@ -225,10 +235,18 @@ public class AppointmentService {
                     + ") is lower than the last recorded reading (" + recorded + ").");
         }
         appointment.checkIn(mileage, clock.instant());
+        history.record(appointment, Type.CHECKED_IN, new Change(null, null, null, mileage,
+                completed ? "VIN and plate added at check-in" : null));
         // Saved in this transaction: if the check-in commits, the job-card request will be delivered.
         outbox.enqueueJobCard(appointment);
         outbox.enqueueNotification(appointment, Events.CHECKED_IN, null);
         return appointment;
+    }
+
+    /** The booking's history (staff), oldest first. */
+    @Transactional(readOnly = true)
+    public List<BookingHistory.Entry> history(CurrentUser user, UUID id) {
+        return history.of(get(user, id));
     }
 
     /** Re-reads an appointment, e.g. to pick up the job card id after delivery. */
@@ -241,6 +259,7 @@ public class AppointmentService {
     public Appointment markNoShow(UUID id) {
         Appointment appointment = find(id);
         appointment.markNoShow(clock.instant());
+        history.record(appointment, Type.NO_SHOW, Change.NONE);
         return appointment;
     }
 
@@ -254,6 +273,7 @@ public class AppointmentService {
                     AppointmentAction.CANCEL.description());
         }
         appointment.cancel(clock.instant());
+        history.record(appointment, Type.CANCELLED, Change.note(estimate ? "Estimate closed" : null));
         if (estimate) {
             // No visit was booked, so there is nothing to tell the customer about.
             return appointment;
@@ -279,6 +299,7 @@ public class AppointmentService {
         requireFreeSlot(appointment.getVehicle().getId(), appointment.getId(), scheduledAt, minutes);
         Instant previous = appointment.getScheduledAt();
         appointment.reschedule(scheduledAt, minutes, now);
+        history.record(appointment, Type.RESCHEDULED, Change.moved(previous, scheduledAt, minutes));
         outbox.enqueueNotification(appointment, Events.RESCHEDULED, previous);
         if (!user.isCustomer()) {
             shopChangeMails.moved(appointment);

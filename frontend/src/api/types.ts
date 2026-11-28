@@ -1372,3 +1372,38 @@ export interface ReviewRequestStatus {
   /** Why it was skipped or cancelled. */
   reason: string | null;
 }
+
+// ---- booking history (appointment-service) -------------------------------------------------
+
+export type BookingHistoryType =
+  | 'BOOKED'
+  | 'BOOKED_ONLINE'
+  | 'ESTIMATE_STARTED'
+  | 'SCHEDULED'
+  | 'CONFIRMED'
+  | 'RESCHEDULED'
+  | 'RESCHEDULED_BY_LINK'
+  | 'ARRIVED'
+  | 'CHECKED_IN'
+  | 'JOB_CARD_OPENED'
+  | 'NO_SHOW'
+  | 'CANCELLED'
+  | 'CANCELLED_BY_LINK'
+  | 'CLAIMED';
+
+/**
+ * One change to a booking. `actor`: a staff member's username, or "Customer", "Customer (private
+ * link)", "System"; empty when `reconstructed` (from the booking's own dates, before history was kept).
+ */
+export interface BookingHistoryEntry {
+  type: BookingHistoryType;
+  actorKind: 'STAFF' | 'CUSTOMER' | 'LINK' | 'SYSTEM' | null;
+  actor: string | null;
+  at: string;
+  from: string | null;
+  to: string | null;
+  minutes: number | null;
+  mileage: number | null;
+  note: string | null;
+  reconstructed: boolean;
+}

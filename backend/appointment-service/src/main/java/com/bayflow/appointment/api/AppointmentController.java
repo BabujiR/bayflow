@@ -1,6 +1,7 @@
 package com.bayflow.appointment.api;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -28,6 +29,7 @@ import com.bayflow.appointment.api.AppointmentDtos.RescheduleRequest;
 import com.bayflow.appointment.api.AppointmentDtos.ScheduleEstimateRequest;
 import com.bayflow.appointment.application.AppointmentService;
 import com.bayflow.appointment.application.AppointmentService.ListQuery;
+import com.bayflow.appointment.application.BookingHistory;
 import com.bayflow.appointment.domain.Appointment;
 import com.bayflow.appointment.infrastructure.AppointmentSort;
 import com.bayflow.appointment.domain.AppointmentStatus;
@@ -90,6 +92,14 @@ public class AppointmentController {
     @Operation(summary = "An appointment")
     public AppointmentResponse get(@PathVariable UUID id, Authentication auth) {
         return AppointmentResponse.from(appointments.get(CurrentUser.from(auth), id));
+    }
+
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasAnyRole('SERVICE_ADVISOR', 'ADMIN')")
+    @Operation(summary = "A booking's history, oldest first: each change, who made it and how (staff)",
+            description = "reconstructed = true: from the booking's own dates, for one made before history was kept.")
+    public List<BookingHistory.Entry> history(@PathVariable UUID id, Authentication auth) {
+        return appointments.history(CurrentUser.from(auth), id);
     }
 
     @PostMapping("/{id}/confirm")

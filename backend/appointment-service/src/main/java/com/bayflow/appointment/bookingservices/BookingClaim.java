@@ -12,8 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bayflow.appointment.application.ApiException;
+import com.bayflow.appointment.application.BookingHistory;
 import com.bayflow.appointment.application.Callers;
 import com.bayflow.appointment.domain.Appointment;
+import com.bayflow.appointment.domain.AppointmentEvent.Change;
+import com.bayflow.appointment.domain.AppointmentEvent.Type;
 import com.bayflow.appointment.domain.Customer;
 import com.bayflow.appointment.domain.Vehicle;
 import com.bayflow.appointment.infrastructure.AppointmentRepository;
@@ -35,10 +38,12 @@ public class BookingClaim {
     private final AppointmentRepository appointments;
     private final CustomerRepository customers;
     private final VehicleRepository vehicles;
+    private final BookingHistory history;
     private final Clock clock;
 
     public BookingClaim(AppointmentRepository appointments, CustomerRepository customers, VehicleRepository vehicles,
-            Clock clock) {
+            BookingHistory history, Clock clock) {
+        this.history = history;
         this.appointments = appointments;
         this.customers = customers;
         this.vehicles = vehicles;
@@ -62,6 +67,10 @@ public class BookingClaim {
             throw ApiException.conflict("already-claimed", "These bookings are already in another account.");
         }
         Instant now = clock.instant();
+        // Each of the booker's bookings now belongs to this account.
+        for (Appointment a : appointments.findAllByCustomerId(booker.getId())) {
+            history.record(a, Type.CLAIMED, Change.NONE);
+        }
         Optional<Customer> mine = customers.findByUserId(me);
         if (mine.isEmpty()) {
             booker.linkUser(me, now);

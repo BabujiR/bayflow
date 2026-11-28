@@ -1528,6 +1528,47 @@
           }
         ]
       }
+    },
+    "/api/v1/appointments/{id}/history": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "summary": "A booking's history, oldest first: each change, who made it and how (staff)",
+        "description": "reconstructed = true: from the booking's own dates, for one made before history was kept.",
+        "operationId": "history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingHistoryEntry"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2753,6 +2794,68 @@
           "totalPages": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "BookingHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "BOOKED",
+              "BOOKED_ONLINE",
+              "ESTIMATE_STARTED",
+              "SCHEDULED",
+              "CONFIRMED",
+              "RESCHEDULED",
+              "RESCHEDULED_BY_LINK",
+              "ARRIVED",
+              "CHECKED_IN",
+              "JOB_CARD_OPENED",
+              "NO_SHOW",
+              "CANCELLED",
+              "CANCELLED_BY_LINK",
+              "CLAIMED"
+            ]
+          },
+          "actorKind": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "CUSTOMER",
+              "LINK",
+              "SYSTEM"
+            ]
+          },
+          "actor": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mileage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reconstructed": {
+            "type": "boolean"
           }
         }
       }
