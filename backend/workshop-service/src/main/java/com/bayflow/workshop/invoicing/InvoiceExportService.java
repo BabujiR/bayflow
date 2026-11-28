@@ -73,7 +73,7 @@ public class InvoiceExportService {
 
     @Transactional(readOnly = true)
     public InvoiceExport export(ReportPeriod period) {
-        Specification<Invoice> issued = (root, query, cb) -> cb.and(
+        Specification<Invoice> issued = (root, _, cb) -> cb.and(
                 root.get("status").in(InvoiceStatus.ISSUED, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.PAID),
                 cb.greaterThanOrEqualTo(root.get("issuedAt"), period.from()),
                 cb.lessThan(root.get("issuedAt"), period.to()));

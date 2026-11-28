@@ -18,6 +18,10 @@ import org.springframework.beans.factory.InitializingBean;
  */
 public class RowLevelSecurityGuard implements InitializingBean {
 
+    /** Spring's "start the context, then exit" switch, used by the image build's training run. */
+    static final String CONTEXT_EXIT = "spring.context.exit";
+    static final String TRAINING_RUN = "onRefresh";
+
     private final DataSource dataSource;
     private final String schema;
 
@@ -28,6 +32,11 @@ public class RowLevelSecurityGuard implements InitializingBean {
 
     @Override
     public void afterPropertiesSet() throws SQLException {
+        if (TRAINING_RUN.equals(System.getProperty(CONTEXT_EXIT))) {
+            // The AOT-cache training run in the image build starts the context without a database
+            // and exits; every real start still checks.
+            return;
+        }
         check();
     }
 
