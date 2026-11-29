@@ -9,7 +9,7 @@ Let's Encrypt through Cloudflare, where the domain's DNS lives.
 browser ──HTTPS──▶ Caddy :443 ──▶ web (nginx) ──▶ auth / appointment / workshop / notification
   (Cloudflare DNS, grey cloud)                                         │
                                                                   PostgreSQL 16 (Docker volume)
-                                    nightly pg_dump ──▶ Cloud Storage bucket (30 days)
+                                    nightly pg_dump ──▶ Cloud Storage bucket (2 days)
                                     daily disk snapshot (7 days)
 ```
 

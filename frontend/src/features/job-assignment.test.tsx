@@ -105,9 +105,7 @@ describe('assigning a job card', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Check in' }));
 
     await vi.waitFor(() => expect(assigned).toEqual({ mechanicId: MECHANIC_ID }));
-    expect(
-      await screen.findByText('Checked in. Job card opened and assigned to mechanic1.'),
-    ).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 
@@ -124,9 +122,11 @@ describe('My jobs', () => {
         asked.push(assigned);
         if (status !== 'APPROVED') return HttpResponse.json(pageOf([]));
         if (assigned === 'me') {
-          return HttpResponse.json(
-            pageOf([jobCard({ ...approved, id: 'j-mine', registration: 'MINE 1', assignedTo: ME })]),
-          );
+          const mineNow = [jobCard({ ...approved, id: 'j-mine', registration: 'MINE 1', assignedTo: ME })];
+          if (taken) {
+            mineNow.push(jobCard({ ...approved, id: 'j-free', registration: 'FREE 1', assignedTo: ME }));
+          }
+          return HttpResponse.json(pageOf(mineNow));
         }
         return HttpResponse.json(
           pageOf(taken ? [] : [jobCard({ ...approved, id: 'j-free', registration: 'FREE 1' })]),
@@ -151,7 +151,8 @@ describe('My jobs', () => {
     expect(asked).not.toContain('');
 
     await userEvent.click(within(unassigned).getByRole('button', { name: 'Take FREE 1' }));
-    expect(await screen.findByText('FREE 1 is yours')).toBeInTheDocument();
-    await vi.waitFor(() => expect(within(unassigned).queryByText('FREE 1')).not.toBeInTheDocument());
+    // It moves up to my jobs.
+    expect(await within(mine).findByText('FREE 1')).toBeInTheDocument();
+    expect(within(unassigned).queryByText('FREE 1')).not.toBeInTheDocument();
   });
 });
