@@ -19,7 +19,10 @@ describe('signing in and out', () => {
     server.use(sessionFor(user('SERVICE_ADVISOR', 'advisor1')));
     renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Welcome, advisor1' })).toBeInTheDocument();
+    // Advisors start on their dashboard.
+    expect(
+      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), advisor1$/ }),
+    ).toBeInTheDocument();
   });
 
   it('validates the login form before calling the server', async () => {

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { customerAccountsApi, customersApi } from '@/api/endpoints';
 import { useAuth } from '@/auth/auth-context';
@@ -23,7 +23,9 @@ export function CustomersPage() {
   const { hasRole } = useAuth();
   const advisor = hasRole('SERVICE_ADVISOR');
   const navigate = useNavigate();
-  const [q, setQ] = useState('');
+  // The dashboard's "Find a customer" opens this page with ?q=….
+  const [searchParams] = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get('q') ?? '');
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
   const params = { q: q.trim() || undefined, page, size: 20 };
