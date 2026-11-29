@@ -652,7 +652,7 @@
           "Job cards"
         ],
         "summary": "List job cards, newest first (customers see their own)",
-        "description": "estimates=true: only quick estimates whose car hasn't come in; false: only cars at the shop. Mechanics only ever see cars at the shop.",
+        "description": "estimates=true: only quick estimates whose car hasn't come in; false: only cars at the shop. Mechanics only ever see cars at the shop. assigned: me, none (unassigned) or a mechanic's id.",
         "operationId": "list",
         "parameters": [
           {
@@ -679,6 +679,14 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "assigned",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -857,6 +865,80 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCardResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/job-cards/{id}/unassign": {
+      "post": {
+        "tags": [
+          "Job cards"
+        ],
+        "summary": "Back to unassigned: the desk, or the assigned mechanic giving it back",
+        "operationId": "unassign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCardResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/job-cards/{id}/take": {
+      "post": {
+        "tags": [
+          "Job cards"
+        ],
+        "summary": "A mechanic takes an unassigned job (409 already-assigned when someone has it)",
+        "operationId": "take",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1427,6 +1509,54 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCardResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/job-cards/{id}/assign": {
+      "post": {
+        "tags": [
+          "Job cards"
+        ],
+        "summary": "Give the job to a mechanic at the card's location (they are told in the app)",
+        "description": "400 not-a-mechanic-here; 409 job-completed.",
+        "operationId": "assign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -4026,6 +4156,20 @@
           "arrivedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "assignedTo": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedName": {
+            "type": "string"
+          },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assignedBy": {
+            "type": "string"
           }
         }
       },
@@ -4389,6 +4533,18 @@
             "type": "boolean"
           }
         }
+      },
+      "AssignRequest": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mechanicId"
+        ]
       },
       "VoidRequest": {
         "type": "object",
@@ -5601,6 +5757,13 @@
           "arrivedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "assignedTo": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedName": {
+            "type": "string"
           }
         }
       },
