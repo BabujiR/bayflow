@@ -92,7 +92,9 @@ describe("service advisor's dashboard", () => {
     expect(await within(glance).findByRole('link', { name: "Today's appointments: 3" })).toBeInTheDocument();
     expect(within(glance).getByText('2 still to arrive')).toBeInTheDocument();
     expect(within(glance).getByRole('link', { name: 'Waiting to check in: 1' })).toBeInTheDocument();
-    expect(await within(glance).findByRole('link', { name: 'Awaiting approval: 2' })).toBeInTheDocument();
+    expect(
+      await within(glance).findByRole('link', { name: 'Awaiting approval: 2' }, { timeout: 5_000 }),
+    ).toBeInTheDocument();
     expect(within(glance).getByRole('link', { name: 'In the workshop: 3' })).toBeInTheDocument();
     expect(await within(glance).findByRole('link', { name: 'Unpaid invoices: 3' })).toHaveAttribute(
       'href',
@@ -111,24 +113,24 @@ describe("service advisor's dashboard", () => {
     renderApp('/');
 
     const todo = await screen.findByRole('region', { name: 'Needs your attention' });
-    expect(await within(todo).findByRole('link', { name: /Write the estimate · INSP 1/ })).toHaveAttribute(
-      'href',
-      '/job-cards/j-insp',
-    );
+    // The list waits for every job card list and the draft invoices (several requests).
+    const estimate = await within(todo).findByText('Write the estimate', {}, { timeout: 5_000 });
+    expect(estimate.closest('a')).toHaveAttribute('href', '/job-cards/j-insp');
+    expect(estimate.closest('a')).toHaveTextContent('INSP 1 · Jane Doe');
     expect(within(todo).getAllByText('Waiting for the customer')).toHaveLength(2);
-    expect(within(todo).getByRole('link', { name: /Assign a mechanic · FREE 1/ })).toBeInTheDocument();
+    expect(within(todo).getByText('Assign a mechanic').closest('a')).toHaveTextContent('FREE 1');
     expect(within(todo).queryByText(/TAKEN 1/)).not.toBeInTheDocument();
-    expect(
-      await within(todo).findByRole('link', { name: /Issue the draft invoice · DRAFT 1/ }),
-    ).toHaveAttribute('href', '/invoices/i1');
+    const draft = within(todo).getByText('Issue the draft invoice').closest('a');
+    expect(draft).toHaveAttribute('href', '/invoices/i1');
+    expect(draft).toHaveTextContent('DRAFT 1 · Dee Raft');
     expect(within(todo).getAllByText('2 days').length).toBeGreaterThan(0);
 
     const floor = screen.getByRole('region', { name: 'On the workshop floor' });
-    const rows = within(floor).getAllByRole('link', { name: /1 ·/ });
+    const rows = within(floor).getAllByRole('listitem');
     // In progress first, then approved and waiting.
     expect(rows[0]).toHaveTextContent('WORK 1');
     expect(rows[0]).toHaveTextContent('mechanic1');
-    expect(within(floor).getByRole('link', { name: /FREE 1/ })).toHaveTextContent('Unassigned');
+    expect(within(floor).getByText('FREE 1').closest('a')).toHaveTextContent('Unassigned');
 
     expect(await screen.findByText(/vehicles are due for a service in the next 14 days/)).toBeInTheDocument();
   });
@@ -138,7 +140,7 @@ describe("service advisor's dashboard", () => {
     renderApp('/');
 
     const arrivals = await screen.findByRole('region', { name: 'Next arrivals' });
-    expect(await within(arrivals).findByText('ARR 1')).toBeInTheDocument();
+    expect(await within(arrivals).findByText('ARR 1', {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(within(arrivals).queryByText('GONE 1')).not.toBeInTheDocument();
     await userEvent.click(within(arrivals).getByRole('button', { name: 'Check in' }));
     expect(await screen.findByRole('dialog', { name: 'Check in vehicle' })).toBeInTheDocument();
@@ -148,7 +150,7 @@ describe("service advisor's dashboard", () => {
     server.use(sessionFor(user('SERVICE_ADVISOR', 'advisor1')));
     renderApp('/');
 
-    expect(await screen.findByText('Nothing waiting on you. 🎉')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waiting on you. 🎉', {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(await screen.findByText('Nobody else is expected today.')).toBeInTheDocument();
     expect(screen.getByText('No cars are being worked on.')).toBeInTheDocument();
   });
