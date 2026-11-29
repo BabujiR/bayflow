@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { ArrowRightIcon } from '@/components/ui/icons';
 import { OwnerRolesPrompt } from '@/features/onboarding/OwnerRolesPrompt';
 import { WelcomeChecklist } from '@/features/onboarding/WelcomeChecklist';
+import { AdvisorDashboard } from '@/features/desk/AdvisorDashboard';
 import { DashboardPage } from '@/features/reports/DashboardPage';
 import { navItemsFor } from '@/lib/navigation';
 
@@ -17,11 +18,13 @@ export function HomePage() {
   }
   // Owners and managers start on their numbers; a new owner also sees what to set up first.
   // An owner who also runs the desk or works on cars gets their day's work above the numbers.
+  const desk = user.roles.includes('SERVICE_ADVISOR');
   if (user.roles.includes('ADMIN')) {
     return (
       <div className="grid gap-6">
         <WelcomeChecklist />
         <OwnerRolesPrompt />
+        {desk && <AdvisorDashboard compact />}
         <TodaysWork />
         <DashboardPage />
       </div>
@@ -30,10 +33,15 @@ export function HomePage() {
   if (user.roles.includes('MANAGER')) {
     return (
       <div className="grid gap-6">
+        {desk && <AdvisorDashboard compact />}
         <TodaysWork />
         <DashboardPage />
       </div>
     );
+  }
+  // Service advisors start on their day: what's coming in, what's waiting on them, who's on what.
+  if (desk) {
+    return <AdvisorDashboard />;
   }
   const items = navItemsFor(user.roles);
 
@@ -66,15 +74,10 @@ export function HomePage() {
   );
 }
 
-/** Shortcuts to the day's work for someone who also runs the desk or works on cars. */
+/** A shortcut to the day's work for an owner or manager who also works on cars. */
 function TodaysWork() {
   const { user } = useAuth();
   const shortcuts = [
-    user?.roles.includes('SERVICE_ADVISOR') && {
-      to: '/board',
-      title: "Today's board",
-      text: 'Confirm, mark arrived and check in.',
-    },
     user?.roles.includes('MECHANIC') && {
       to: '/my-jobs',
       title: 'My jobs',

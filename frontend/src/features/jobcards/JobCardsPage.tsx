@@ -32,10 +32,11 @@ export function JobCardsPage() {
   const desk = hasRole('SERVICE_ADVISOR', 'ADMIN');
   const locations = useLocationLookup();
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState<JobCardStatus | ''>('');
+  // The dashboard's tiles open the list already filtered (?status=…, ?assigned=…).
+  const [status, setStatus] = useState<JobCardStatus | ''>(() => statusParam(searchParams.get('status')));
   const [show, setShow] = useState<Show>(desk && searchParams.get('estimates') ? 'estimates' : 'all');
   // '' = anyone; 'none' = unassigned; else a mechanic's id (the mechanics of the current location).
-  const [assigned, setAssigned] = useState('');
+  const [assigned, setAssigned] = useState(() => (desk ? (searchParams.get('assigned') ?? '') : ''));
   const mechanics = useMechanics(usePreferredLocation()?.id, desk);
   const [page, setPage] = useState(0);
   const estimates = !desk || show === 'all' ? undefined : show === 'estimates';
@@ -184,4 +185,8 @@ export function JobCardsPage() {
       </QueryState>
     </>
   );
+}
+
+function statusParam(value: string | null): JobCardStatus | '' {
+  return value && value in JOB_CARD_STATUS_LABELS ? (value as JobCardStatus) : '';
 }

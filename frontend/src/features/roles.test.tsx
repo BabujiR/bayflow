@@ -94,9 +94,9 @@ describe('one person, several roles', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add to my account' }));
 
     await vi.waitFor(() => expect(sent).toEqual({ roles: ['ADMIN', 'SERVICE_ADVISOR', 'MECHANIC'] }));
-    // Their day's work, and every section of the menu.
+    // Their day's work: the front desk's dashboard, and their jobs.
+    expect(await screen.findByRole('heading', { name: 'Front desk today' })).toBeInTheDocument();
     const today = await screen.findByRole('region', { name: 'Your work today' });
-    expect(within(today).getByRole('link', { name: /Today's board/ })).toBeInTheDocument();
     expect(within(today).getByRole('link', { name: /My jobs/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Do you also work in the shop?' })).not.toBeInTheDocument();
   });

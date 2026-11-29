@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { invoicesApi } from '@/api/endpoints';
 import { useAuth } from '@/auth/auth-context';
@@ -35,7 +35,12 @@ export function InvoicesPage() {
   const { hasRole } = useAuth();
   const customer = hasRole('CUSTOMER') && !hasRole('SERVICE_ADVISOR', 'ADMIN');
   const manager = hasRole('MANAGER', 'ADMIN');
-  const [status, setStatus] = useState('');
+  // Opened from the dashboard with ?status=UNPAID, for example.
+  const [searchParams] = useSearchParams();
+  const [status, setStatus] = useState(() => {
+    const wanted = searchParams.get('status') ?? '';
+    return TABS.some((t) => t.status === wanted) ? wanted : '';
+  });
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
   const params = { status: status || undefined, q: q.trim() || undefined, page, size: 20 };
