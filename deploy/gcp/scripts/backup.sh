@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Dumps the database and copies the dump to Cloud Storage (gs://$BACKUP_BUCKET/postgres/).
 # Run nightly by cron (scripts/setup-vm.sh); run it by hand before an update too.
-# The bucket deletes dumps after 30 days (backup-lifecycle.json); 3 days are also kept on the VM.
+# The bucket deletes dumps after 2 days (backup-lifecycle.json; raise "age" to 90 once clients are on);
+# the VM keeps the last 2 days too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,5 +21,5 @@ FILE="backups/bayflow-$(date -u +%Y%m%dT%H%M%SZ).dump"
 docker compose exec -T postgres pg_dump -U "$DB_USER" -d "$DB" --format=custom > "$FILE.part"
 mv "$FILE.part" "$FILE"
 gcloud storage cp --quiet "$FILE" "gs://$BUCKET/postgres/"
-find backups -name 'bayflow-*.dump' -mtime +3 -delete
+find backups -name 'bayflow-*.dump' -mtime +1 -delete
 echo "$(date -u +%FT%TZ) backed up $FILE to gs://$BUCKET/postgres/"

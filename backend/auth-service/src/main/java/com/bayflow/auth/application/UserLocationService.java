@@ -135,6 +135,17 @@ public class UserLocationService {
         return Set.of(active.getFirst().getId());
     }
 
+    /** A mechanic who works at a location (for assigning job cards). */
+    public record Mechanic(UUID id, String username) {
+    }
+
+    /** The enabled mechanics at the location, in the current workshop, by username. */
+    @Transactional(readOnly = true)
+    public List<Mechanic> mechanicsAt(UUID locationId) {
+        return users.findEnabledWithRoleAt(Role.MECHANIC, locationId, Role.ADMIN).stream()
+                .map(m -> new Mechanic(m.getId(), m.getUsername())).toList();
+    }
+
     /** Ids of the enabled users with one of {@code roles} at the location, in the current workshop. */
     @Transactional(readOnly = true)
     public List<UUID> staffAt(UUID locationId, Collection<Role> roles) {

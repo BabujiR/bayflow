@@ -56,6 +56,24 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     java.util.List<UUID> findEnabledIdsWithRolesAt(@Param("roles") java.util.Collection<Role> roles,
             @Param("locationId") UUID locationId, @Param("admin") Role admin);
 
+    /** A staff member as others see them: id and username. */
+    interface StaffName {
+        UUID getId();
+
+        String getUsername();
+    }
+
+    /** Enabled users with {@code role} who work at the location (an ADMIN works everywhere), by username. */
+    @Query("""
+            select distinct u.id as id, u.username as username from User u join u.roles r
+            where u.enabled = true and r = :role
+              and (:admin member of u.roles
+                   or exists (select 1 from UserLocation l where l.userId = u.id and l.locationId = :locationId))
+            order by u.username
+            """)
+    java.util.List<StaffName> findEnabledWithRoleAt(@Param("role") Role role, @Param("locationId") UUID locationId,
+            @Param("admin") Role admin);
+
     default java.util.List<UUID> findEnabledIdsWithRolesAt(java.util.Collection<Role> roles, UUID locationId) {
         return findEnabledIdsWithRolesAt(roles, locationId, Role.ADMIN);
     }

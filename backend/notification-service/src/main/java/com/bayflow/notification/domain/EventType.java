@@ -12,5 +12,7 @@ public enum EventType {
     WORK_COMPLETED,
     /** A vehicle is due for maintenance (workshop-service's daily reminders). */
     SERVICE_DUE,
-    INVOICE_ISSUED
+    INVOICE_ISSUED,
+    /** A job card was assigned to a mechanic (only they are told: recipientUserId). */
+    JOB_ASSIGNED
 }

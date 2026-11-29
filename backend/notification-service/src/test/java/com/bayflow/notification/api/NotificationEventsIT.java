@@ -116,6 +116,23 @@ class NotificationEventsIT extends IntegrationTestBase {
     }
 
     @Test
+    void anAssignedJobTellsOnlyThatMechanic() throws Exception {
+        UUID card = UUID.randomUUID();
+        UUID assignee = UUID.randomUUID();
+        send(body("JOB_ASSIGNED", advisor, false, Map.of("subjectId", "\"" + card + "\"",
+                "recipientUserId", "\"" + assignee + "\"", "customerUserId", "null")))
+                .andExpect(status().isOk());
+        assertThat(recipients()).containsOnlyKeys(assignee);
+        inbox(assignee).andExpect(jsonPath("$.content[0].title").value("New job: AB12 CDE"))
+                .andExpect(jsonPath("$.content[0].link").value("/job-cards/" + card));
+
+        clear();
+        // Nobody named: nobody told.
+        send(body("JOB_ASSIGNED", advisor, false, Map.of("customerUserId", "null")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notified").value(0));
+    }
+
+    @Test
     void customerEventsWithoutALoginTellNobody() throws Exception {
         send(body("WORK_COMPLETED", advisor, false, Map.of("customerUserId", "null")))
                 .andExpect(status().isOk())

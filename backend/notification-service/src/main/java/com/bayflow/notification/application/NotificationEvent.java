@@ -36,7 +36,9 @@ public record NotificationEvent(
         @Min(0) Integer approvedCount,
         @Min(0) Integer declinedCount,
         // A short fact for the text, e.g. the services due (SERVICE_DUE).
-        @Size(max = 300) String detail) {
+        @Size(max = 300) String detail,
+        // The one person to tell (JOB_ASSIGNED: the mechanic); null for the usual recipients.
+        UUID recipientUserId) {
 
     /** True when the customer caused it (else staff or the system). */
     public boolean byCustomer() {

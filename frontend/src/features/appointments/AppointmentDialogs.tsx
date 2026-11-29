@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
-import { appointmentsApi } from '@/api/endpoints';
+import { appointmentsApi, jobCardsApi } from '@/api/endpoints';
 import { ApiError, errorMessage } from '@/api/errors';
 import type { Appointment } from '@/api/types';
 import { Alert } from '@/components/ui/alert';
@@ -12,6 +12,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from '@/components/
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { useMechanics } from '@/features/jobcards/Assignment';
 import { useLocationLookup } from '@/features/locations/use-locations';
 import { useVinDecode, VinDecodeNote } from '@/features/vehicles/vin-decode';
 import { VinScanButton } from '@/features/vehicles/VinScanner';
@@ -50,6 +51,9 @@ export function CheckInDialog({ appointment }: { appointment: Appointment }) {
   const checkInSchema = useMemo(() => checkInSchemaFor(needsVin, needsPlate), [needsVin, needsPlate]);
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // Optional: who gets the job. Assigned once the job card exists (it usually opens at check-in).
+  const [mechanicId, setMechanicId] = useState('');
+  const mechanics = useMechanics(appointment.locationId ?? undefined, open);
   const {
     register,
     handleSubmit,
@@ -65,8 +69,8 @@ export function CheckInDialog({ appointment }: { appointment: Appointment }) {
   const vin = useWatch({ control, name: 'vin' }) ?? '';
   const decoded = useVinDecode(vin, open && needsVin);
   const checkIn = useAction(
-    (v: z.output<typeof checkInSchema>) =>
-      appointmentsApi.checkIn(
+    async (v: z.output<typeof checkInSchema>): Promise<CheckedIn> => {
+      const a = await appointmentsApi.checkIn(
         appointment.id,
         v.mileage,
         needsVin || needsPlate
@@ -75,13 +79,22 @@ export function CheckInDialog({ appointment }: { appointment: Appointment }) {
               registration: needsPlate ? v.registration?.trim().toUpperCase() : undefined,
             }
           : undefined,
-      ),
+      );
+      if (!mechanicId || !a.jobCardId) {
+        return { jobCard: !!a.jobCardId, assign: mechanicId ? 'later' : 'none' };
+      }
+      // The check-in stands even if the assignment fails: the desk assigns on the job card instead.
+      return jobCardsApi.assign(a.jobCardId, mechanicId).then(
+        (c): CheckedIn => ({ jobCard: true, assign: 'done', mechanic: c.assignedName ?? undefined }),
+        (): CheckedIn => ({ jobCard: true, assign: 'failed' }),
+      );
+    },
     {
-      success: (a) =>
-        a.jobCardId ? 'Checked in. Job card opened.' : 'Checked in. The job card will open shortly.',
-      invalidate: APPOINTMENT_KEYS,
+      success: checkedInMessage,
+      invalidate: [...APPOINTMENT_KEYS, ['job-cards']],
       onSuccess: () => {
         setOpen(false);
+        setMechanicId('');
         reset();
       },
       onError: (error) => {
@@ -138,6 +151,16 @@ export function CheckInDialog({ appointment }: { appointment: Appointment }) {
               <Input maxLength={20} className="uppercase" {...register('registration')} />
             </Field>
           )}
+          <Field label="Mechanic (optional)">
+            <Select value={mechanicId} onChange={(e) => setMechanicId(e.target.value)}>
+              <option value="">Unassigned: any mechanic may take it</option>
+              {(mechanics.data ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.username}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="ghost">
@@ -152,6 +175,27 @@ export function CheckInDialog({ appointment }: { appointment: Appointment }) {
       </DialogContent>
     </Dialog>
   );
+}
+
+interface CheckedIn {
+  jobCard: boolean;
+  /** none: nobody chosen; later: chosen, but the job card isn't open yet; failed: the assign call failed. */
+  assign: 'none' | 'done' | 'later' | 'failed';
+  mechanic?: string;
+}
+
+function checkedInMessage({ jobCard, assign, mechanic }: CheckedIn): string {
+  const opened = jobCard ? 'Checked in. Job card opened' : 'Checked in. The job card will open shortly';
+  switch (assign) {
+    case 'done':
+      return `${opened} and assigned to ${mechanic}.`;
+    case 'later':
+      return `${opened}: assign the mechanic on it once it's there.`;
+    case 'failed':
+      return `${opened}, but it couldn't be assigned: assign it on the job card.`;
+    default:
+      return `${opened}.`;
+  }
 }
 
 /** The new time is read in the appointment's location's time zone (`zone`). */

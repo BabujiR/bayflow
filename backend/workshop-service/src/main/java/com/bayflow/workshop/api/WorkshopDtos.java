@@ -170,7 +170,8 @@ public final class WorkshopDtos {
             BigDecimal labourRate, String currency, BigDecimal estimatedTotal, BigDecimal approvedEstimate,
             BigDecimal partsTotal, BigDecimal labourTotal, BigDecimal grandTotal,
             Instant submittedAt, String submittedBy, Instant decidedAt, Instant startedAt, Instant completedAt,
-            Instant createdAt, Instant updatedAt, Instant arrivedAt) {
+            Instant createdAt, Instant updatedAt, Instant arrivedAt, UUID assignedTo, String assignedName,
+            Instant assignedAt, String assignedBy) {
 
         static JobCardResponse from(JobCard c) {
             BigDecimal rate = c.getLabourRate();
@@ -186,8 +187,13 @@ public final class WorkshopDtos {
                     rate, currency, c.estimatedTotal(rate), c.approvedEstimate(rate),
                     c.getPartsTotal(), c.getLabourTotal(), c.getGrandTotal(),
                     c.getSubmittedAt(), c.getSubmittedBy(), c.getDecidedAt(), c.getStartedAt(),
-                    c.getCompletedAt(), c.getCreatedAt(), c.getUpdatedAt(), c.getArrivedAt());
+                    c.getCompletedAt(), c.getCreatedAt(), c.getUpdatedAt(), c.getArrivedAt(), c.getAssignedTo(),
+                    c.getAssignedName(), c.getAssignedAt(), c.getAssignedBy());
         }
+    }
+
+    /** Who the desk gives the job to: a mechanic who works at the card's location. */
+    public record AssignRequest(@NotNull UUID mechanicId) {
     }
 
     /** One completed job in a vehicle's service history. */
@@ -212,13 +218,13 @@ public final class WorkshopDtos {
     public record JobCardSummary(UUID id, UUID appointmentId, UUID locationId, UUID vehicleId, String vin,
             String registration,
             String customerName, int mileage, JobCardStatus status, Instant createdAt, Instant updatedAt,
-            Instant arrivedAt) {
+            Instant arrivedAt, UUID assignedTo, String assignedName) {
 
         static JobCardSummary from(JobCard c) {
             return new JobCardSummary(c.getId(), c.getAppointmentId(), c.getLocationId(), c.getVehicleId(),
                     c.getVin(),
                     c.getRegistration(), c.getCustomerName(), c.getMileage(), c.getStatus(), c.getCreatedAt(),
-                    c.getUpdatedAt(), c.getArrivedAt());
+                    c.getUpdatedAt(), c.getArrivedAt(), c.getAssignedTo(), c.getAssignedName());
         }
     }
 

@@ -862,6 +862,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/locations/{id}/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mechanics who work at a location (desk staff assigning job cards) */
+        get: operations["mechanics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/internal/workshops/{slug}": {
         parameters: {
             query?: never;
@@ -939,6 +956,23 @@ export interface paths {
         };
         /** One location's effective settings (SYSTEM); 404 if it is not the organization's */
         get: operations["settingsForService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/internal/tenants/{tenantId}/locations/{locationId}/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The enabled mechanics at a location (SYSTEM) */
+        get: operations["mechanicsForService"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1499,6 +1533,11 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        Mechanic: {
+            /** Format: uuid */
+            id?: string;
+            username?: string;
         };
         WorkshopByAddress: {
             /** Format: uuid */
@@ -2868,6 +2907,28 @@ export interface operations {
             };
         };
     };
+    mechanics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Mechanic"][];
+                };
+            };
+        };
+    };
     byAddress: {
         parameters: {
             query?: never;
@@ -2978,6 +3039,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LocationSettingsResponse"];
+                };
+            };
+        };
+    };
+    mechanicsForService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Mechanic"][];
                 };
             };
         };

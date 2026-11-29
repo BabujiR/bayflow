@@ -214,6 +214,7 @@ Notifications page (`/notifications`) lists the same, page by page.
 | The estimate is sent | The customer |
 | The customer decides | The location's advisors and managers, and its mechanics if work was approved |
 | The work is complete | The customer |
+| A job card is assigned to a mechanic | That mechanic |
 
 Nobody is told about their own action, and staff only hear about the locations they work at.
 
@@ -359,6 +360,24 @@ e-mailed link, or "System". Advisors, managers and admins open **History** on a 
 board) or **Booking history** on its job card. The table is append-only: the services' database
 login may add and read entries, never change or delete them. Bookings from before this was added show
 the milestones their own dates give, without names. API: `GET /api/v1/appointments/{id}/history`.
+
+### Assigning job cards
+
+Advisors, managers and admins assign a job card to a mechanic who works at its location: on the
+job card (**Assign to…**, then **Reassign** or **Unassign**), or straight away with the optional
+**Mechanic** choice when checking a car in. The mechanic is told in the app (*New job*). The job
+cards list has a **Mechanic** column and filter (anyone, unassigned, or one mechanic).
+
+**My jobs** shows a mechanic's own jobs first (in progress, ready to start, needs inspection), then
+the **Unassigned** ones; a free mechanic presses **Take it** and the job moves up to theirs. If two
+take the same job at once, one gets it and the other is told who did. Jobs assigned to other
+mechanics aren't listed.
+
+Only the assigned mechanic works on an assigned job (findings, start, work, parts, labour,
+complete); the desk always may, and anyone may work on an unassigned one. A mechanic can **Give
+back** their own job. API: `POST /api/v1/job-cards/{id}/assign` (`{"mechanicId": …}`), `/unassign`,
+`/take`; `GET /api/v1/job-cards?assigned=me|none|{mechanicId}`; the mechanics of a location:
+`GET /api/v1/auth/locations/{id}/mechanics`.
 
 ### Quick estimates and VIN decode
 

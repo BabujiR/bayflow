@@ -22,7 +22,10 @@ import com.bayflow.auth.domain.Role;
 import com.bayflow.security.Tenants;
 import com.jayway.jsonpath.JsonPath;
 
-/** Notifications: notification-service asks who works at a location (SYSTEM only). */
+/**
+ * Who works at a location: notification-service asks for its recipients (SYSTEM only); the desk
+ * and workshop-service ask for the mechanics a job card may be assigned to.
+ */
 class StaffAtLocationIT extends IntegrationTestBase {
 
     private static final String PASSWORD = "Correct-Horse-1";
@@ -85,7 +88,51 @@ class StaffAtLocationIT extends IntegrationTestBase {
                 .param("roles", "SERVICE_ADVISOR")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void listsTheMechanicsAtALocationForAssigningJobCards() throws Exception {
+        jdbc.update("""
+                insert into bayflow.auth_locations (id, tenant_id, code, name, status, created_at, updated_at)
+                values (?, ?, 'north-mech', 'North', 'ACTIVE', now(), now())""", NORTH, MAIN);
+        String mechanic = user(Role.MECHANIC);
+        String advisor = user(Role.SERVICE_ADVISOR);
+        String disabled = user(Role.MECHANIC);
+        jdbc.update("update bayflow.auth_users set enabled = false where id = ?::uuid", disabled);
+        String atNorth = user(Role.MECHANIC);
+        jdbc.update("delete from bayflow.auth_user_locations where user_id = ?::uuid", atNorth);
+        jdbc.update("""
+                insert into bayflow.auth_user_locations (id, tenant_id, user_id, location_id, created_at)
+                values (?, ?, ?::uuid, ?, now())""", UUID.randomUUID(), MAIN, atNorth, NORTH);
+
+        // The desk, for its picker.
+        String desk = token(Role.SERVICE_ADVISOR);
+        mechanics("/api/v1/auth/locations/" + MAIN + "/mechanics", desk).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(mechanic)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(advisor))))
+                .andExpect(jsonPath("$[*].id", not(hasItem(disabled))))
+                .andExpect(jsonPath("$[*].id", not(hasItem(atNorth))))
+                .andExpect(jsonPath("$[0].username").isNotEmpty());
+        mechanics("/api/v1/auth/locations/" + UUID.randomUUID() + "/mechanics", desk)
+                .andExpect(status().isNotFound());
+        mechanics("/api/v1/auth/locations/" + MAIN + "/mechanics", token(Role.MECHANIC))
+                .andExpect(status().isForbidden());
+
+        // workshop-service, checking whom a job card may be assigned to.
+        String system = systemToken();
+        mechanics("/api/v1/auth/internal/tenants/" + MAIN + "/locations/" + NORTH + "/mechanics", system)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(atNorth)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(mechanic))));
+        mechanics("/api/v1/auth/internal/tenants/" + UUID.randomUUID() + "/locations/" + MAIN + "/mechanics", system)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mechanics("/api/v1/auth/internal/tenants/" + MAIN + "/locations/" + MAIN + "/mechanics", desk)
+                .andExpect(status().isForbidden());
+    }
+
     // ---- helpers ---------------------------------------------------------------------
+
+    private ResultActions mechanics(String path, String token) throws Exception {
+        return mvc.perform(get(path).header("Authorization", "Bearer " + token));
+    }
 
     private ResultActions staff(String token, UUID location, String roles) throws Exception {
         return mvc.perform(get("/api/v1/auth/internal/tenants/" + MAIN + "/locations/" + location + "/staff")

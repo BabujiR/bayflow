@@ -219,7 +219,7 @@ export interface paths {
         };
         /**
          * List job cards, newest first (customers see their own)
-         * @description estimates=true: only quick estimates whose car hasn't come in; false: only cars at the shop. Mechanics only ever see cars at the shop.
+         * @description estimates=true: only quick estimates whose car hasn't come in; false: only cars at the shop. Mechanics only ever see cars at the shop. assigned: me, none (unassigned) or a mechanic's id.
          */
         get: operations["list"];
         put?: never;
@@ -266,6 +266,40 @@ export interface paths {
         put?: never;
         /** Log work done on an approved recommendation (IN_PROGRESS) */
         post: operations["logWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/job-cards/{id}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back to unassigned: the desk, or the assigned mechanic giving it back */
+        post: operations["unassign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/job-cards/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A mechanic takes an unassigned job (409 already-assigned when someone has it) */
+        post: operations["take"];
         delete?: never;
         options?: never;
         head?: never;
@@ -486,6 +520,26 @@ export interface paths {
          * @description Also cancel its ESTIMATE appointment. Repeats are harmless.
          */
         post: operations["closeEstimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/job-cards/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the job to a mechanic at the card's location (they are told in the app)
+         * @description 400 not-a-mechanic-here; 409 job-completed.
+         */
+        post: operations["assign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1443,6 +1497,12 @@ export interface components {
             updatedAt?: string;
             /** Format: date-time */
             arrivedAt?: string;
+            /** Format: uuid */
+            assignedTo?: string;
+            assignedName?: string;
+            /** Format: date-time */
+            assignedAt?: string;
+            assignedBy?: string;
         };
         LabourResponse: {
             /** Format: uuid */
@@ -1560,6 +1620,10 @@ export interface components {
             signerName?: string;
             signed?: boolean;
             open?: boolean;
+        };
+        AssignRequest: {
+            /** Format: uuid */
+            mechanicId: string;
         };
         VoidRequest: {
             reason: string;
@@ -1998,6 +2062,9 @@ export interface components {
             updatedAt?: string;
             /** Format: date-time */
             arrivedAt?: string;
+            /** Format: uuid */
+            assignedTo?: string;
+            assignedName?: string;
         };
         PageResponseJobCardSummary: {
             content?: components["schemas"]["JobCardSummary"][];
@@ -2535,6 +2602,7 @@ export interface operations {
             query?: {
                 status?: "OPEN" | "INSPECTED" | "AWAITING_APPROVAL" | "APPROVED" | "PARTIALLY_APPROVED" | "DECLINED" | "IN_PROGRESS" | "COMPLETED";
                 estimates?: boolean;
+                assigned?: string;
                 page?: number;
                 size?: number;
             };
@@ -2637,6 +2705,50 @@ export interface operations {
                 "application/json": components["schemas"]["WorkLogRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobCardResponse"];
+                };
+            };
+        };
+    };
+    unassign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobCardResponse"];
+                };
+            };
+        };
+    };
+    take: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -2950,6 +3062,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobCardResponse"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

@@ -48,6 +48,11 @@ public class Recipients {
                 addCustomer(recipients, event);
                 add(recipients, staff(event, MECHANIC_ROLES), Audience.MECHANIC);
             }
+            case JOB_ASSIGNED -> {
+                if (event.recipientUserId() != null) {
+                    recipients.put(event.recipientUserId(), Audience.MECHANIC);
+                }
+            }
             case ESTIMATE_DECIDED -> {
                 add(recipients, staff(event, DESK_ROLES), Audience.DESK);
                 if (event.approved() > 0) {

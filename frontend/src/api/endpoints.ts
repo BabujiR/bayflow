@@ -56,6 +56,7 @@ import type {
   QuickBooksStatus,
   LocationBilling,
   LocationReviews,
+  Mechanic,
   PaymentRequest,
   Location,
   LocationRequest,
@@ -172,11 +173,21 @@ export const appointmentsApi = {
 // ---- workshop-service ----------------------------------------------------------------------
 
 export const jobCardsApi = {
-  /** `estimates`: true for quick estimates before their visit only, false for cars at the shop only. */
-  list: (params: Paging & { status?: JobCardStatus; estimates?: boolean }) =>
+  /**
+   * `estimates`: true for quick estimates before their visit only, false for cars at the shop only.
+   * `assigned`: 'me', 'none' (unassigned) or a mechanic's id.
+   */
+  list: (params: Paging & { status?: JobCardStatus; estimates?: boolean; assigned?: string }) =>
     http.get<PageResponse<JobCardSummary>>('/api/v1/job-cards', { ...params }),
   /** A quick estimate the customer won't go ahead with (then cancel its appointment). */
   closeEstimate: (id: string) => http.post<JobCard>(`/api/v1/job-cards/${id}/close-estimate`),
+  /** Desk: give the job to a mechanic at the card's location. */
+  assign: (id: string, mechanicId: string) =>
+    http.post<JobCard>(`/api/v1/job-cards/${id}/assign`, { mechanicId }),
+  /** Back to unassigned: the desk, or the assigned mechanic giving it back. */
+  unassign: (id: string) => http.post<JobCard>(`/api/v1/job-cards/${id}/unassign`),
+  /** A mechanic takes an unassigned job (409 already-assigned when someone has it). */
+  take: (id: string) => http.post<JobCard>(`/api/v1/job-cards/${id}/take`),
   get: (id: string) => http.get<JobCard>(`/api/v1/job-cards/${id}`),
   byAppointment: (appointmentId: string) =>
     http.get<JobCard>(`/api/v1/job-cards/by-appointment/${appointmentId}`),
@@ -418,6 +429,8 @@ export const locationsApi = {
   updateBilling: (id: string, billing: LocationBilling, version: number) =>
     http.put<Location>(`/api/v1/auth/locations/${id}/billing`, { billing, version }),
   reactivate: (id: string) => http.post<Location>(`/api/v1/auth/locations/${id}/reactivate`),
+  /** Desk staff: the mechanics who work at the location, by username. */
+  mechanics: (id: string) => http.get<Mechanic[]>(`/api/v1/auth/locations/${id}/mechanics`),
   /** ADMIN: Google review requests (link, on/off, delay); send the location's version. */
   updateReviews: (id: string, reviews: LocationReviews, version: number) =>
     http.put<Location>(`/api/v1/auth/locations/${id}/reviews`, { reviews, version }),

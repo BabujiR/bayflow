@@ -42,6 +42,7 @@ public class OutboxService {
     public static final String WORK_COMPLETED = "WORK_COMPLETED";
     public static final String INVOICE_ISSUED = "INVOICE_ISSUED";
     public static final String SERVICE_DUE = "SERVICE_DUE";
+    public static final String JOB_ASSIGNED = "JOB_ASSIGNED";
 
     /** An event was queued; sent right after the transaction commits (see the dispatcher). */
     public record NotificationQueued(UUID tenantId, UUID jobCardId) {
@@ -81,6 +82,22 @@ public class OutboxService {
         NotificationPayload payload = new NotificationPayload(null, tenant, card.getLocationId(), type,
                 actor == null ? null : parseId(actor.subject()), actor != null && actor.isCustomer(),
                 card.getCustomerUserId(), card.getId(), card.getRegistration(), approved, declined);
+        outbox.save(OutboxMessage.create(card.getId(), OutboxMessage.NOTIFY, json.writeValueAsString(payload),
+                clock.instant()));
+        events.publishEvent(new NotificationQueued(tenant, card.getId()));
+    }
+
+    /** The card's job was given to a mechanic: they (only) are told. The actor is whoever assigned it. */
+    @Transactional
+    public void enqueueJobAssigned(JobCard card) {
+        if (!properties.getNotifications().isEnabled() || card.getAssignedTo() == null) {
+            return;
+        }
+        UUID tenant = TenantContext.require();
+        CurrentUser actor = currentActor();
+        NotificationPayload payload = new NotificationPayload(null, tenant, card.getLocationId(), JOB_ASSIGNED,
+                actor == null ? null : parseId(actor.subject()), false, null, card.getId(), card.getRegistration(),
+                0, 0, null, card.getAssignedTo());
         outbox.save(OutboxMessage.create(card.getId(), OutboxMessage.NOTIFY, json.writeValueAsString(payload),
                 clock.instant()));
         events.publishEvent(new NotificationQueued(tenant, card.getId()));

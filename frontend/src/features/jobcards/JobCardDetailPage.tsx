@@ -21,6 +21,7 @@ import { useLocationLookup } from '@/features/locations/use-locations';
 import { formatDateTime, formatMileage, formatMoney } from '@/lib/format';
 import { useAction } from '@/lib/use-action';
 
+import { AssignmentPanel } from './Assignment';
 import { FindingForm, RecommendationForm, WorkForms } from './JobCardForms';
 import { JobCardTimeline } from './JobCardTimeline';
 
@@ -45,9 +46,12 @@ function useJobCardAction<V>(id: string, action: (variables: V) => Promise<JobCa
 }
 
 function JobCardView({ card }: { card: JobCard }) {
-  const { hasRole } = useAuth();
+  const { hasRole, user } = useAuth();
   const advisor = hasRole('SERVICE_ADVISOR');
   const mechanic = hasRole('MECHANIC');
+  // An assigned job is worked on only by its mechanic (the desk always may).
+  const othersJob = mechanic && !advisor && !!card.assignedTo && card.assignedTo !== user?.id;
+  const canWork = mechanic && !othersJob;
   const customer = hasRole('CUSTOMER');
   const admin = hasRole('ADMIN');
   const { status } = card;
@@ -105,7 +109,7 @@ function JobCardView({ card }: { card: JobCard }) {
   );
 
   const canComplete =
-    !awaitingVisit && (advisor || mechanic) && (status === 'IN_PROGRESS' || status === 'DECLINED');
+    !awaitingVisit && (advisor || canWork) && (status === 'IN_PROGRESS' || status === 'DECLINED');
   // Canned jobs to start a recommendation from, while the advisor can still recommend.
   const cannedJobs = useCannedJobs(card.locationId, advisor && inspecting);
   // Maintenance due on this vehicle (by date, or by the odometer at check-in).
@@ -128,7 +132,7 @@ function JobCardView({ card }: { card: JobCard }) {
         description={`${locations.hasSeveral ? `${locations.nameOf(card.locationId)} · ` : ''}${card.customerName} · VIN ${card.vin} · ${formatMileage(card.mileage)} ${awaitingVisit ? 'on file' : 'at check-in'}`}
         actions={
           <>
-            {mechanic && !awaitingVisit && (status === 'APPROVED' || status === 'PARTIALLY_APPROVED') && (
+            {canWork && !awaitingVisit && (status === 'APPROVED' || status === 'PARTIALLY_APPROVED') && (
               <Button disabled={start.isPending} onClick={() => start.mutate(undefined)}>
                 Start work
               </Button>
@@ -151,6 +155,7 @@ function JobCardView({ card }: { card: JobCard }) {
         }
       />
       {awaitingVisit && (advisor || admin) && <EstimateVisitCard card={card} zone={zone} />}
+      {!customer && (!awaitingVisit || advisor || admin) && <AssignmentPanel card={card} zone={zone} />}
 
       <Card>
         <CardContent className="pt-6">
@@ -186,7 +191,7 @@ function JobCardView({ card }: { card: JobCard }) {
               ))}
             </ul>
           )}
-          {(advisor || mechanic) && inspecting && <FindingForm onSubmit={(v) => addFinding.mutateAsync(v)} />}
+          {(advisor || canWork) && inspecting && <FindingForm onSubmit={(v) => addFinding.mutateAsync(v)} />}
         </CardContent>
       </Card>
 
@@ -278,7 +283,7 @@ function JobCardView({ card }: { card: JobCard }) {
                 item={item}
                 money={money}
                 onCannedWork={
-                  mechanic && status === 'IN_PROGRESS' && item.cannedJobId
+                  canWork && status === 'IN_PROGRESS' && item.cannedJobId
                     ? () => setCannedWorkFor(item)
                     : undefined
                 }
@@ -292,7 +297,7 @@ function JobCardView({ card }: { card: JobCard }) {
                 onSaved={(saved) => queryClient.setQueryData(['job-card', card.id], saved)}
               />
             )}
-            {mechanic && status === 'IN_PROGRESS' && (
+            {canWork && status === 'IN_PROGRESS' && (
               <WorkForms
                 items={approved}
                 labourRate={card.labourRate}

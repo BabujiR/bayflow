@@ -33,10 +33,12 @@ import com.bayflow.auth.application.LocationService;
 import com.bayflow.auth.application.LocationService.LocationDetails;
 import com.bayflow.auth.application.LocationService.LocationView;
 import com.bayflow.auth.application.UserLocationService;
+import com.bayflow.auth.application.UserLocationService.Mechanic;
 import com.bayflow.auth.domain.LocationBilling;
 import com.bayflow.auth.domain.LocationReviews;
 import com.bayflow.auth.domain.Role;
 import com.bayflow.security.CurrentUser;
+import com.bayflow.security.LocationContext;
 import com.bayflow.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -249,6 +251,25 @@ public class LocationController {
             throw ApiException.badRequest("invalid-role", "Name at least one role.");
         }
         return TenantContext.call(tenantId, () -> userLocations.staffAt(locationId, wanted));
+    }
+
+    @GetMapping("/locations/{id}/mechanics")
+    @PreAuthorize("hasAnyRole('SERVICE_ADVISOR', 'ADMIN')")
+    @Operation(summary = "The mechanics who work at a location (desk staff assigning job cards)")
+    public List<Mechanic> mechanics(@PathVariable UUID id) {
+        if (!LocationContext.current().allows(id)) {
+            throw ApiException.notFound("Location");
+        }
+        locations.get(id);
+        return userLocations.mechanicsAt(id);
+    }
+
+    /** For workshop-service: who may be assigned a job card at a location. */
+    @GetMapping("/internal/tenants/{tenantId}/locations/{locationId}/mechanics")
+    @PreAuthorize("hasRole('SYSTEM')")
+    @Operation(summary = "The enabled mechanics at a location (SYSTEM)")
+    public List<Mechanic> mechanicsForService(@PathVariable UUID tenantId, @PathVariable UUID locationId) {
+        return TenantContext.call(tenantId, () -> userLocations.mechanicsAt(locationId));
     }
 
     @GetMapping("/internal/tenants/{tenantId}/locations/{locationId}/settings")
