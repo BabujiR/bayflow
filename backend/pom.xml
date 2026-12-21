@@ -34,7 +34,7 @@
 
         <!-- Not managed by Spring Boot -->
         <springdoc.version>3.2.1</springdoc.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <jacoco.version>0.8.16</jacoco.version>
 
         <!--
